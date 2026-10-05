@@ -16,6 +16,7 @@ import {
 import type { Priority, Category } from '../types/todo';
 import { parseTasksFromText, type ParsedTask } from '../services/aiParser';
 import { cn } from '../lib/utils';
+import { Tooltip } from './Tooltip';
 
 interface TaskInputProps {
   onAdd: (title: string, estimatedTime?: string, priority?: Priority, category?: Category) => void;
@@ -135,110 +136,124 @@ export const TaskInput = React.memo(function TaskInput({
     <div className="w-full">
       <AnimatePresence mode="wait">
         {!isOpen ? (
-          <div className="flex items-center gap-2">
-            {/* Collapsed Add Button */}
-            <button
+          <Tooltip text="Click to add tasks or switch to AI Brain Dump" shortcut="N">
+            {/* Collapsed Add Button - Single unified trigger */}
+            <motion.button
               key="collapsed-button"
               type="button"
+              whileHover={{ scale: 1.005 }}
+              whileTap={{ scale: 0.995 }}
               onClick={() => {
                 setInputMode('single');
                 setOpen(true);
               }}
               className={cn(
-                "flex-1 flex items-center justify-between px-4 py-3 rounded-xl border cursor-pointer",
-                "bg-white dark:bg-zinc-900/60",
+                "w-full flex items-center justify-between px-4 py-3 rounded-xl border cursor-pointer",
+                "bg-white dark:bg-zinc-900/70 backdrop-blur-xs",
                 "border-dashed border-zinc-300 dark:border-zinc-800",
                 "text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200",
-                "hover:border-zinc-400 dark:hover:border-zinc-700 transition-colors duration-150 group"
+                "hover:border-zinc-400 dark:hover:border-zinc-700 transition-all duration-200 group shadow-xs hover:shadow-sm"
               )}
             >
               <div className="flex items-center gap-2.5 text-sm font-medium">
-                <div className="w-5 h-5 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 group-hover:bg-zinc-900 group-hover:text-white dark:group-hover:bg-zinc-100 dark:group-hover:text-zinc-900 transition-colors">
+                <motion.div
+                  whileHover={{ scale: 1.15, rotate: 90 }}
+                  transition={{ type: "spring", stiffness: 400, damping: 17 }}
+                  className="w-5 h-5 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 group-hover:bg-zinc-900 group-hover:text-white dark:group-hover:bg-zinc-100 dark:group-hover:text-zinc-900 transition-colors"
+                >
                   <Plus className="w-3 h-3" />
-                </div>
+                </motion.div>
                 <span>Add a new task...</span>
               </div>
-              <kbd className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono font-medium text-zinc-400 bg-zinc-100 dark:bg-zinc-800 rounded border border-zinc-200 dark:border-zinc-700">
-                Enter
-              </kbd>
-            </button>
-
-            {/* Direct Quick AI Brain Dump Button */}
-            <button
-              type="button"
-              onClick={() => {
-                setInputMode('ai');
-                setOpen(true);
-              }}
-              className="flex items-center gap-1.5 px-3 py-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-xs font-medium cursor-pointer shadow-xs"
-              title="Parse paragraphs or meeting notes with AI"
-            >
-              <Brain className="w-4 h-4 text-blue-500" />
-              <span className="hidden sm:inline">Brain Dump</span>
-            </button>
-          </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-zinc-400 dark:text-zinc-500 font-normal hidden sm:inline">Click to open task creator & AI dump</span>
+                <kbd className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono font-medium text-zinc-400 bg-zinc-100 dark:bg-zinc-800 rounded border border-zinc-200 dark:border-zinc-700">
+                  Enter
+                </kbd>
+              </div>
+            </motion.button>
+          </Tooltip>
         ) : (
           <motion.div
             key="expanded-form"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.15, ease: 'easeOut' }}
+            initial={{ opacity: 0, y: -6, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.99 }}
+            transition={{ type: "spring", stiffness: 400, damping: 28 }}
             className={cn(
-              "p-4 rounded-2xl border shadow-lg space-y-3.5",
+              "p-4 rounded-2xl border shadow-xl space-y-3.5",
               "bg-white dark:bg-zinc-900",
               "border-zinc-200 dark:border-zinc-800"
             )}
           >
-            {/* Top Mode Switcher Bar */}
-            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800/80 pb-2.5">
-              <div className="flex items-center gap-1 p-0.5 bg-zinc-100 dark:bg-zinc-800 rounded-lg text-xs">
-                <button
-                  type="button"
-                  onClick={() => setInputMode('single')}
-                  className={cn(
-                    "flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer",
-                    inputMode === 'single'
-                      ? "bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-xs"
-                      : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
-                  )}
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>Single Task</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInputMode('ai')}
-                  className={cn(
-                    "flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer",
-                    inputMode === 'ai'
-                      ? "bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-xs"
-                      : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
-                  )}
-                >
-                  <Brain className="w-3 h-3 text-blue-500" />
-                  <span>Brain Dump</span>
-                </button>
+            {/* Top Segmented Mode Switcher Bar */}
+            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800/80 pb-3">
+              <div className="flex items-center p-1 bg-zinc-100/90 dark:bg-zinc-950/80 rounded-full border border-zinc-200/80 dark:border-zinc-800/90 shadow-inner">
+                {[
+                  { id: 'single', label: 'Single Task', icon: Plus, tooltip: 'Create a structured individual task' },
+                  { id: 'ai', label: 'AI Brain Dump', icon: Brain, tooltip: 'Paste notes or thoughts to auto-extract tasks with AI' }
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = inputMode === tab.id;
+                  return (
+                    <Tooltip key={tab.id} text={tab.tooltip}>
+                      <button
+                        type="button"
+                        onClick={() => setInputMode(tab.id as 'single' | 'ai')}
+                        className={cn(
+                          "relative flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors duration-200 z-10",
+                          isActive
+                            ? "text-zinc-950 dark:text-white font-semibold"
+                            : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                        )}
+                      >
+                        {isActive && (
+                          <motion.div
+                            layoutId="taskInputModePill"
+                            className="absolute inset-0 bg-white dark:bg-zinc-800 rounded-full shadow-sm border border-black/5 dark:border-white/10 -z-10"
+                            transition={{ type: "spring", stiffness: 450, damping: 32 }}
+                          />
+                        )}
+                        <motion.span
+                          animate={isActive ? { scale: [1, 1.2, 1] } : { scale: 1 }}
+                          transition={{ duration: 0.2 }}
+                        >
+                          <Icon className={cn("w-3.5 h-3.5", tab.id === 'ai' ? "text-indigo-500 dark:text-indigo-400" : "")} />
+                        </motion.span>
+                        <span>{tab.label}</span>
+                      </button>
+                    </Tooltip>
+                  );
+                })}
               </div>
 
               <div className="flex items-center gap-1.5">
                 {inputMode === 'ai' && onOpenAISettings && (
-                  <button
-                    type="button"
-                    onClick={onOpenAISettings}
-                    className="p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded cursor-pointer"
-                    title="AI Provider & Key Settings"
-                  >
-                    <Settings2 className="w-3.5 h-3.5" />
-                  </button>
+                  <Tooltip text="Configure AI Model & API Key">
+                    <motion.button
+                      whileHover={{ rotate: 45, scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      transition={{ type: "spring", stiffness: 350, damping: 20 }}
+                      type="button"
+                      onClick={onOpenAISettings}
+                      className="p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+                    >
+                      <Settings2 className="w-4 h-4" />
+                    </motion.button>
+                  </Tooltip>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 p-1 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <Tooltip text="Close (Esc)">
+                  <motion.button
+                    whileHover={{ scale: 1.1, rotate: 90 }}
+                    whileTap={{ scale: 0.95 }}
+                    transition={{ type: "spring", stiffness: 350, damping: 20 }}
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    className="p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </motion.button>
+                </Tooltip>
               </div>
             </div>
 
@@ -295,33 +310,36 @@ export const TaskInput = React.memo(function TaskInput({
                   <div className="flex items-center gap-1.5">
                     <span className="text-[11px] font-medium text-zinc-400">Priority:</span>
                     {PRIORITIES.map(p => (
-                      <button
-                        key={p.value}
-                        type="button"
-                        onClick={() => setSelectedPriority(p.value)}
-                        className={cn(
-                          "flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors text-[11px] cursor-pointer",
-                          selectedPriority === p.value
-                            ? "bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-medium"
-                            : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
-                        )}
-                      >
-                        <span className={cn("w-1.5 h-1.5 rounded-full", p.dot)} />
-                        {p.label}
-                      </button>
+                      <Tooltip key={p.value} text={`Set ${p.label} priority level`}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPriority(p.value)}
+                          className={cn(
+                            "flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors text-[11px] cursor-pointer",
+                            selectedPriority === p.value
+                              ? "bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-medium shadow-2xs"
+                              : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
+                          )}
+                        >
+                          <span className={cn("w-1.5 h-1.5 rounded-full", p.dot)} />
+                          {p.label}
+                        </button>
+                      </Tooltip>
                     ))}
                   </div>
 
                   <div className="flex items-center gap-1">
-                    <select
-                      value={selectedCategory}
-                      onChange={e => setSelectedCategory(e.target.value as Category)}
-                      className="text-xs bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 outline-none cursor-pointer"
-                    >
-                      {CATEGORIES.map(c => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
+                    <Tooltip text="Assign task category / domain">
+                      <select
+                        value={selectedCategory}
+                        onChange={e => setSelectedCategory(e.target.value as Category)}
+                        className="text-xs bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 outline-none cursor-pointer hover:border-zinc-300 dark:hover:border-zinc-600 transition-colors"
+                      >
+                        {CATEGORIES.map(c => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </Tooltip>
                   </div>
                 </div>
 
@@ -334,19 +352,23 @@ export const TaskInput = React.memo(function TaskInput({
                   >
                     Cancel
                   </button>
-                  <button
-                    type="submit"
-                    disabled={!title.trim()}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shadow-xs cursor-pointer",
-                      title.trim()
-                        ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200"
-                        : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed"
-                    )}
-                  >
-                    <span>Add Task</span>
-                    <CornerDownLeft className="w-3 h-3" />
-                  </button>
+                  <Tooltip text="Create task (Enter)" shortcut="Enter">
+                    <motion.button
+                      whileHover={title.trim() ? { scale: 1.03 } : {}}
+                      whileTap={title.trim() ? { scale: 0.97 } : {}}
+                      type="submit"
+                      disabled={!title.trim()}
+                      className={cn(
+                        "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-xs cursor-pointer",
+                        title.trim()
+                          ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 shadow-sm"
+                          : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed"
+                      )}
+                    >
+                      <span>Add Task</span>
+                      <CornerDownLeft className="w-3 h-3" />
+                    </motion.button>
+                  </Tooltip>
                 </div>
               </form>
             ) : (
@@ -411,28 +433,32 @@ export const TaskInput = React.memo(function TaskInput({
                     >
                       Cancel
                     </button>
-                    <button
-                      type="submit"
-                      disabled={!brainDumpText.trim() || isParsing}
-                      className={cn(
-                        "flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors shadow-xs cursor-pointer",
-                        brainDumpText.trim() && !isParsing
-                          ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200"
-                          : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed"
-                      )}
-                    >
-                      {isParsing ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Extracting...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>Extract & Auto-Sort</span>
-                        </>
-                      )}
-                    </button>
+                    <Tooltip text="AI parses and auto-categorizes all items" shortcut="Ctrl+Enter">
+                      <motion.button
+                        whileHover={brainDumpText.trim() && !isParsing ? { scale: 1.03 } : {}}
+                        whileTap={brainDumpText.trim() && !isParsing ? { scale: 0.97 } : {}}
+                        type="submit"
+                        disabled={!brainDumpText.trim() || isParsing}
+                        className={cn(
+                          "flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all shadow-xs cursor-pointer",
+                          brainDumpText.trim() && !isParsing
+                            ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 shadow-sm"
+                            : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed"
+                        )}
+                      >
+                        {isParsing ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Extracting...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5 text-blue-400 dark:text-blue-500" />
+                            <span>Extract & Auto-Sort</span>
+                          </>
+                        )}
+                      </motion.button>
+                    </Tooltip>
                   </div>
                 </div>
               </form>

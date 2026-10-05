@@ -6,12 +6,13 @@ import {
   Command,
   LayoutGrid,
   List,
-  Sparkles,
+  Settings,
   CheckCircle2
 } from 'lucide-react';
 import type { TodoStats } from '../types/todo';
 import { cn } from '../lib/utils';
 import { motion } from 'motion/react';
+import { Tooltip } from './Tooltip';
 
 interface HeaderProps {
   stats: TodoStats;
@@ -61,78 +62,95 @@ export const Header = React.memo(function Header({
 
         <div className="flex items-center gap-1.5">
           {/* View Mode Switcher: Grid vs List */}
-          <div className="relative flex items-center p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700/60 text-xs select-none">
-            <button
-              type="button"
-              onClick={() => onViewModeChange('list')}
-              className={cn(
-                "relative z-10 p-1.5 rounded-md transition-colors cursor-pointer flex items-center justify-center",
-                viewMode === 'list'
-                  ? "text-zinc-950 dark:text-zinc-50"
-                  : "text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-              )}
-              title="Compact Unified List view"
-            >
-              <List className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onViewModeChange('grid')}
-              className={cn(
-                "relative z-10 p-1.5 rounded-md transition-colors cursor-pointer flex items-center justify-center",
-                viewMode === 'grid'
-                  ? "text-zinc-950 dark:text-zinc-50"
-                  : "text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-              )}
-              title="Grid Bento Dashboard view"
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-            </button>
+          <div className="relative flex items-center p-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800/90 border border-zinc-200 dark:border-zinc-700/60 text-xs select-none">
+            <Tooltip content="Compact Unified List view">
+              <button
+                type="button"
+                onClick={() => onViewModeChange('list')}
+                className={cn(
+                  "relative z-10 p-1.5 rounded-full transition-colors cursor-pointer flex items-center justify-center",
+                  viewMode === 'list'
+                    ? "text-zinc-950 dark:text-zinc-50 font-semibold"
+                    : "text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                )}
+                aria-label="Compact Unified List view"
+              >
+                <List className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
+            <Tooltip content="Interactive Bento Widget view">
+              <button
+                type="button"
+                onClick={() => onViewModeChange('grid')}
+                className={cn(
+                  "relative z-10 p-1.5 rounded-full transition-colors cursor-pointer flex items-center justify-center",
+                  viewMode === 'grid'
+                    ? "text-zinc-950 dark:text-zinc-50 font-semibold"
+                    : "text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                )}
+                aria-label="Grid Bento Dashboard view"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
             <motion.div
               layoutId="activeViewPill"
               className={cn(
-                "absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-md bg-white dark:bg-zinc-700 shadow-xs border border-black/5 dark:border-white/10",
+                "absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-full bg-white dark:bg-zinc-700 shadow-xs border border-black/5 dark:border-white/10",
                 viewMode === 'list' ? "left-0.5" : "left-[calc(50%+1px)]"
               )}
-              transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 400 }}
             />
           </div>
 
-          {/* AI Settings Trigger */}
-          <button
-            type="button"
-            onClick={onOpenAISettings}
-            className="flex items-center gap-1 px-2 py-1 text-xs rounded-lg text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700/60 transition-colors shadow-xs cursor-pointer"
-            title="Brain Dump & API Key Settings"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-blue-500" />
-            <span className="hidden sm:inline text-[11px] font-medium">AI Keys</span>
-          </button>
+          {/* Settings Trigger with Gear Icon and Spring Rotation */}
+          <Tooltip content="Settings & AI Keys">
+            <motion.button
+              type="button"
+              onClick={onOpenAISettings}
+              whileHover={{ rotate: 90 }}
+              whileTap={{ scale: 0.92 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 16 }}
+              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700/60 transition-colors shadow-xs cursor-pointer flex items-center justify-center"
+              aria-label="Settings & AI Keys"
+            >
+              <Settings className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-300" />
+            </motion.button>
+          </Tooltip>
 
           {/* Command Palette Trigger */}
-          <button
-            type="button"
-            onClick={onOpenCommand}
-            className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700/60 transition-colors shadow-xs cursor-pointer"
-            title="Command menu (Ctrl+K or Cmd+K)"
-          >
-            <Command className="w-3 h-3" />
-            <span className="font-mono text-[10px]">⌘K</span>
-          </button>
+          <Tooltip content="Command menu" shortcut="⌘K">
+            <motion.button
+              type="button"
+              onClick={onOpenCommand}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700/60 transition-colors shadow-xs cursor-pointer"
+              aria-label="Command menu"
+            >
+              <Command className="w-3 h-3" />
+              <span className="font-mono text-[10px]">⌘K</span>
+            </motion.button>
+          </Tooltip>
 
           {/* Dark / Light Toggle */}
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label="Toggle color theme"
-            className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700/60 transition-colors shadow-xs cursor-pointer"
-          >
-            {isDark ? (
-              <SunMedium className="w-3.5 h-3.5 text-amber-400" />
-            ) : (
-              <MoonStar className="w-3.5 h-3.5 text-zinc-600" />
-            )}
-          </button>
+          <Tooltip content={isDark ? "Switch to Light mode" : "Switch to Dark mode"}>
+            <motion.button
+              type="button"
+              onClick={onToggleTheme}
+              whileHover={{ scale: 1.1, rotate: isDark ? 45 : -45 }}
+              whileTap={{ scale: 0.9 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 15 }}
+              aria-label="Toggle color theme"
+              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700/60 transition-colors shadow-xs cursor-pointer flex items-center justify-center"
+            >
+              {isDark ? (
+                <SunMedium className="w-3.5 h-3.5 text-amber-400" />
+              ) : (
+                <MoonStar className="w-3.5 h-3.5 text-zinc-600" />
+              )}
+            </motion.button>
+          </Tooltip>
         </div>
       </div>
 

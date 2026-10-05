@@ -9,8 +9,9 @@ import { WidgetGrid } from './components/WidgetGrid';
 import { CommandPalette } from './components/CommandPalette';
 import { AISettingsModal } from './components/AISettingsModal';
 import { AnimatedPatternCloud } from './components/AnimatedPatternCloud';
+import { Tooltip } from './components/Tooltip';
 import { Inbox, Plus, RotateCcw, LayoutGrid, List, Github } from 'lucide-react';
-import type { Category } from './types/todo';
+import type { Category, Priority } from './types/todo';
 
 export default function App() {
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -110,8 +111,8 @@ export default function App() {
     setIsAISettingsOpen(true);
   }, []);
 
-  const handleQuickAddWidget = useCallback((title: string, category: Category) => {
-    addTodo(title, '15m', 'medium', category);
+  const handleQuickAddWidget = useCallback((title: string, category: Category, estimatedTime?: string, priority?: Priority) => {
+    addTodo(title, estimatedTime || '15m', priority || 'medium', category);
   }, [addTodo]);
 
   return (
@@ -252,22 +253,30 @@ export default function App() {
 
             <div className="flex items-center gap-3">
               {stats.completed > 0 && (
-                <button
-                  type="button"
-                  onClick={clearCompleted}
-                  className="hover:text-rose-500 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                >
-                  Clear completed
-                </button>
+                <Tooltip text="Remove all finished tasks">
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    type="button"
+                    onClick={clearCompleted}
+                    className="hover:text-rose-500 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                  >
+                    Clear completed
+                  </motion.button>
+                </Tooltip>
               )}
               {stats.pending > 0 && (
-                <button
-                  type="button"
-                  onClick={markAllComplete}
-                  className="hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors cursor-pointer"
-                >
-                  Mark all done
-                </button>
+                <Tooltip text="Mark all active tasks as finished">
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    type="button"
+                    onClick={markAllComplete}
+                    className="hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors cursor-pointer"
+                  >
+                    Mark all done
+                  </motion.button>
+                </Tooltip>
               )}
             </div>
           </div>
