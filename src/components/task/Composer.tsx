@@ -29,6 +29,7 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
   const [parsing, setParsing] = useState(false);
   const [parsed, setParsed] = useState<ParsedTask[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
     setNotes('');
     setParsed(null);
     setError(null);
+    setWarning(null);
   }
 
   function submit(e: FormEvent) {
@@ -65,13 +67,15 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
     if (!notes.trim() || parsing) return;
     setParsing(true);
     setError(null);
+    setWarning(null);
     setParsed(null);
     try {
-      const tasks = await parseTasksFromText(notes);
-      if (!tasks.length) {
+      const result = await parseTasksFromText(notes);
+      setWarning(result.warning ?? null);
+      if (!result.tasks.length) {
         setError('No tasks found. Add a little more detail and try again.');
       } else {
-        setParsed(tasks);
+        setParsed(result.tasks);
       }
     } catch {
       setError('Extraction failed. Check your AI settings or try again.');
@@ -221,6 +225,20 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
           />
 
           {error && <p className="text-xs text-danger">{error}</p>}
+
+          {warning && (
+            <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-2 py-1.5 text-[11px] text-warning">
+              <span className="flex-1">{warning}</span>
+              <button
+                type="button"
+                onClick={() => setWarning(null)}
+                aria-label="Dismiss notice"
+                className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-warning hover:bg-warning/15"
+              >
+                <X className="h-3 w-3" strokeWidth={2} />
+              </button>
+            </div>
+          )}
 
           {parsed && (
             <ul className="space-y-0.5 text-xs text-muted">
