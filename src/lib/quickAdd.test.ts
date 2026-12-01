@@ -41,4 +41,10 @@ describe('parseQuickAdd', () => {
       'Buy milk #personal'
     );
   });
+
+  it('matches custom collection names passed in', () => {
+    const res = parseQuickAdd('Write spec #roadmap', ['Work', 'Roadmap', 'General']);
+    expect(res.cleanTitle).toBe('Write spec');
+    expect(res.category).toBe('Roadmap');
+  });
 });

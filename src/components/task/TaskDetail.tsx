@@ -9,12 +9,12 @@ import { EstimateCombobox } from '../ui/EstimateCombobox';
 
 interface TaskDetailProps {
   todo: Todo;
+  categories?: Category[];
   onChange: (patch: Partial<Todo>) => void;
   onDelete: () => void;
   onClose: () => void;
 }
 
-const CATEGORY_OPTIONS: ChipOption<Category>[] = CATEGORIES.map(c => ({ value: c, label: c }));
 const PRIORITY_OPTIONS: ChipOption<Priority>[] = [
   { value: 'low', label: 'Low', dotClass: 'bg-subtle' },
   { value: 'medium', label: 'Medium', dotClass: 'bg-warning' },
@@ -25,7 +25,14 @@ const RECURRENCE_OPTIONS: ChipOption<'' | RecurrenceRule>[] = [
   ...RECURRENCES.map(r => ({ value: r, label: r.charAt(0).toUpperCase() + r.slice(1) })),
 ];
 
-export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProps) {
+export function TaskDetail({
+  todo,
+  categories = CATEGORIES,
+  onChange,
+  onDelete,
+  onClose,
+}: TaskDetailProps) {
+  const categoryOptions: ChipOption<Category>[] = categories.map(c => ({ value: c, label: c }));
   const [saved, setSaved] = useState(false);
   const [subtaskDraft, setSubtaskDraft] = useState('');
   const timer = useRef<number | undefined>(undefined);
@@ -192,7 +199,7 @@ export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProp
 
         <ChipSelect
           value={todo.category}
-          options={CATEGORY_OPTIONS}
+          options={categoryOptions}
           onChange={c => onChange({ category: c })}
           ariaLabel="Collection"
         />

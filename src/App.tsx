@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
+import { useCollections } from './hooks/useCollections';
 import { useTodos } from './hooks/useTodos';
 import { Sidebar } from './components/shell/Sidebar';
 import { TopBar } from './components/shell/TopBar';
@@ -32,6 +33,8 @@ export default function App() {
     undo,
     expireUndo,
   } = useTodos();
+  const { collections, addCollection, renameCollection, deleteCollection } = useCollections();
+  const categoryNames = useMemo(() => collections.map(c => c.name), [collections]);
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     document.documentElement.classList.contains('dark') ? 'dark' : 'light'
@@ -52,7 +55,7 @@ export default function App() {
     () => sortTodos(viewTodos(todos, view, query), sort),
     [todos, view, query, sort]
   );
-  const counts = useMemo(() => countViews(todos), [todos]);
+  const counts = useMemo(() => countViews(todos, categoryNames), [todos, categoryNames]);
   const [hadToday, setHadToday] = useState(() => counts.today > 0);
   if (counts.today > 0 && !hadToday) setHadToday(true);
   if (view !== 'today' && counts.today === 0 && hadToday) setHadToday(false);
@@ -117,6 +120,37 @@ export default function App() {
     setTheme(t => (t === 'dark' ? 'light' : 'dark'));
   }, []);
 
+  const handleRenameCollection = useCallback(
+    (oldName: string, newName: string) => {
+      const ok = renameCollection(oldName, newName);
+      if (!ok) return false;
+      const trimmed = newName.slice(0, 32).trim();
+      if (trimmed && trimmed !== oldName) {
+        replaceTodos(
+          todos.map(t => (t.category === oldName ? { ...t, category: trimmed } : t)),
+          `Renamed ${oldName}`
+        );
+        if (view === `category:${oldName}`) setView(`category:${trimmed}`);
+      }
+      return true;
+    },
+    [renameCollection, replaceTodos, todos, view]
+  );
+
+  const handleDeleteCollection = useCallback(
+    (name: string) => {
+      deleteCollection(name);
+      if (todos.some(t => t.category === name)) {
+        replaceTodos(
+          todos.map(t => (t.category === name ? { ...t, category: 'General' } : t)),
+          `Deleted ${name}`
+        );
+      }
+      if (view === `category:${name}`) setView('inbox');
+    },
+    [deleteCollection, replaceTodos, todos, view]
+  );
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -167,8 +201,12 @@ export default function App() {
       <Sidebar
         view={view}
         counts={counts}
+        collections={collections}
         open={sidebarOpen}
         onNavigate={navigate}
+        onAddCollection={addCollection}
+        onRenameCollection={handleRenameCollection}
+        onDeleteCollection={handleDeleteCollection}
         theme={theme}
         onToggleTheme={toggleTheme}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -202,6 +240,7 @@ export default function App() {
 
             <div className="mt-5">
               <Composer
+                categories={categoryNames}
                 onAdd={addTodo}
                 onAddBatch={addBatch}
                 onOpenSettings={() => setSettingsOpen(true)}
@@ -212,6 +251,7 @@ export default function App() {
             <div className="mt-6">
               <TaskList
                 todos={visible}
+                categories={categoryNames}
                 view={view}
                 query={query}
                 sort={sort}
@@ -242,6 +282,7 @@ export default function App() {
           open
           onClose={() => setPaletteOpen(false)}
           todos={todos}
+          categories={categoryNames}
           theme={theme}
           onNavigate={navigate}
           onOpenTask={openTask}

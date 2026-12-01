@@ -54,8 +54,9 @@ describe('normalizeTodo', () => {
 
     expect(normalizeTodo({ title: 'x', priority: 'urgent', category: 'Home' })).toMatchObject({
       priority: 'medium',
-      category: 'General',
+      category: 'Home',
     });
+    expect(normalizeTodo({ title: 'x', category: '   ' })?.category).toBe('General');
     expect(normalizeTodo({ title: 'x', dueDate: '03/01/2026' })?.dueDate).toBeUndefined();
   });
 

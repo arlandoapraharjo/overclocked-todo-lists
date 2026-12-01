@@ -7,6 +7,7 @@ import { TaskRow } from './TaskRow';
 
 interface TaskListProps {
   todos: Todo[];
+  categories?: string[];
   view: View;
   query: string;
   sort: SortMode;
@@ -26,6 +27,7 @@ interface TaskListProps {
 
 export function TaskList({
   todos,
+  categories,
   view,
   query,
   sort,
@@ -216,6 +218,7 @@ export function TaskList({
       <TaskRow
         key={todo.id}
         todo={todo}
+        categories={categories}
         open={openId === todo.id}
         selected={selectedId === todo.id}
         showCategory={view === 'inbox' || view === 'all'}

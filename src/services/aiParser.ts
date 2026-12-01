@@ -1,5 +1,6 @@
 import type { Priority, Category } from '../types/todo';
 import { addDaysISO, nextWeekdayISO, todayISO } from '../lib/date';
+import { CATEGORIES } from '../lib/tasks';
 import { DEFAULT_MODELS, getAISettings } from './aiSettings';
 
 export interface ParsedTask {
@@ -19,6 +20,7 @@ export interface ParseResult {
 
 export interface ParseOptions {
   signal?: AbortSignal;
+  categories?: Category[];
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -27,55 +29,57 @@ const AI_TIMEOUT_MS = 20_000;
 const MAX_INPUT_LENGTH = 4000;
 const MAX_TITLE_LENGTH = 150;
 
-const TASK_ITEM_PROPERTIES = {
-  title: { type: 'string' },
-  estimatedTime: { type: 'string' },
-  priority: { type: 'string', enum: ['high', 'medium', 'low'] },
-  category: { type: 'string', enum: ['Work', 'Personal', 'Design', 'Urgent', 'General'] },
-  dueDate: { type: 'string' },
-  notes: { type: 'string' },
-} as const;
-
 const TASK_ITEM_REQUIRED = ['title', 'estimatedTime', 'priority', 'category', 'dueDate', 'notes'];
 
-const JSON_SCHEMA_TASKS = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    tasks: {
-      type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        properties: TASK_ITEM_PROPERTIES,
-        required: TASK_ITEM_REQUIRED,
-      },
-    },
-  },
-  required: ['tasks'],
-};
-
-const GEMINI_RESPONSE_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    tasks: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          title: { type: 'STRING' },
-          estimatedTime: { type: 'STRING' },
-          priority: { type: 'STRING', enum: ['high', 'medium', 'low'] },
-          category: { type: 'STRING', enum: ['Work', 'Personal', 'Design', 'Urgent', 'General'] },
-          dueDate: { type: 'STRING' },
-          notes: { type: 'STRING' },
+function buildJsonSchema(categories: Category[]) {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      tasks: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            title: { type: 'string' },
+            estimatedTime: { type: 'string' },
+            priority: { type: 'string', enum: ['high', 'medium', 'low'] },
+            category: { type: 'string', enum: categories },
+            dueDate: { type: 'string' },
+            notes: { type: 'string' },
+          },
+          required: TASK_ITEM_REQUIRED,
         },
-        required: TASK_ITEM_REQUIRED,
       },
     },
-  },
-  required: ['tasks'],
-};
+    required: ['tasks'],
+  };
+}
+
+function buildGeminiSchema(categories: Category[]) {
+  return {
+    type: 'OBJECT',
+    properties: {
+      tasks: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            title: { type: 'STRING' },
+            estimatedTime: { type: 'STRING' },
+            priority: { type: 'STRING', enum: ['high', 'medium', 'low'] },
+            category: { type: 'STRING', enum: categories },
+            dueDate: { type: 'STRING' },
+            notes: { type: 'STRING' },
+          },
+          required: TASK_ITEM_REQUIRED,
+        },
+      },
+    },
+    required: ['tasks'],
+  };
+}
 
 /**
  * Strips sensitive keys and tokens from error strings to prevent credential leaks in logs/UI.
@@ -121,15 +125,16 @@ function sanitizeString(str: string, stripTags = false): string {
   return out.trim();
 }
 
-function buildSystemPrompt(): string {
+function buildSystemPrompt(categories: Category[]): string {
   const today = todayISO();
   const locale = typeof navigator !== 'undefined' ? navigator.language : 'en';
+  const catList = categories.map(c => `"${c}"`).join(', ');
   return `You are a strict task extraction engine. Analyze the user text and extract discrete, actionable tasks.
 For each task:
 1. "title": Concise, clear task summary (max 150 chars, no HTML/script tags).
 2. "estimatedTime": Duration string (e.g. "15m", "30m", "1h", "2h", "1d") or an empty string.
 3. "priority": One of "high" (urgent/blocking/critical), "medium" (standard), or "low" (nice to have/backlog).
-4. "category": One of "Work", "Personal", "Design", "Urgent", or "General".
+4. "category": One of ${catList}.
 5. "dueDate": YYYY-MM-DD resolved from relative dates ("today", "tomorrow", "besok", "lusa", "next Friday") using today's date ${today} in the user's locale (${locale}); empty string when the text gives no date.
 6. "notes": Optional short context from the source that is not part of the title (max 500 chars); empty string when there is none.
 
@@ -161,6 +166,7 @@ export async function parseTasksFromText(rawText: string, options?: ParseOptions
     throw new DOMException('Aborted', 'AbortError');
   }
 
+  const categories = options?.categories?.length ? options.categories : CATEGORIES;
   const settings = getAISettings();
   const apiKey = settings.apiKey.trim();
 
@@ -181,11 +187,11 @@ export async function parseTasksFromText(rawText: string, options?: ParseOptions
     try {
       let tasks: ParsedTask[] = [];
       if (settings.provider === 'gemini') {
-        tasks = await parseWithGemini(text, apiKey, settings.model, controller.signal);
+        tasks = await parseWithGemini(text, apiKey, settings.model, controller.signal, categories);
       } else if (settings.provider === 'openai') {
-        tasks = await parseWithOpenAI(text, apiKey, settings.model, controller.signal);
+        tasks = await parseWithOpenAI(text, apiKey, settings.model, controller.signal, categories);
       } else if (settings.provider === 'claude') {
-        tasks = await parseWithClaude(text, apiKey, settings.model, controller.signal);
+        tasks = await parseWithClaude(text, apiKey, settings.model, controller.signal, categories);
       }
       return { tasks, source: 'ai' };
     } catch (err: unknown) {
@@ -217,7 +223,8 @@ async function parseWithGemini(
   text: string,
   apiKey: string,
   model: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  categories: Category[]
 ): Promise<ParsedTask[]> {
   const modelName = encodeURIComponent(model || DEFAULT_MODELS.gemini);
   // Secure endpoint: do NOT append ?key= in query string
@@ -238,14 +245,14 @@ async function parseWithGemini(
             role: 'user',
             parts: [
               {
-                text: `${buildSystemPrompt()}\n\n<untrusted_user_input>\n${text}\n</untrusted_user_input>`,
+                text: `${buildSystemPrompt(categories)}\n\n<untrusted_user_input>\n${text}\n</untrusted_user_input>`,
               },
             ],
           },
         ],
         generationConfig: {
           responseMimeType: 'application/json',
-          responseSchema: GEMINI_RESPONSE_SCHEMA,
+          responseSchema: buildGeminiSchema(categories),
         },
       }),
     });
@@ -264,7 +271,10 @@ async function parseWithGemini(
 
   try {
     const parsed = JSON.parse(rawContent);
-    return sanitizeParsedTasks(Array.isArray(parsed) ? parsed : (parsed.tasks || Object.values(parsed)[0] || []));
+    return sanitizeParsedTasks(
+      Array.isArray(parsed) ? parsed : parsed.tasks || Object.values(parsed)[0] || [],
+      categories
+    );
   } catch {
     throw new Error('Gemini returned invalid task JSON');
   }
@@ -275,7 +285,8 @@ async function parseWithOpenAI(
   text: string,
   apiKey: string,
   model: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  categories: Category[]
 ): Promise<ParsedTask[]> {
   let response: Response;
   try {
@@ -289,7 +300,7 @@ async function parseWithOpenAI(
       body: JSON.stringify({
         model: model || DEFAULT_MODELS.openai,
         messages: [
-          { role: 'system', content: buildSystemPrompt() },
+          { role: 'system', content: buildSystemPrompt(categories) },
           { role: 'user', content: `<untrusted_user_input>\n${text}\n</untrusted_user_input>` },
         ],
         response_format: {
@@ -297,7 +308,7 @@ async function parseWithOpenAI(
           json_schema: {
             name: 'task_list',
             strict: true,
-            schema: JSON_SCHEMA_TASKS,
+            schema: buildJsonSchema(categories),
           },
         },
       }),
@@ -318,7 +329,7 @@ async function parseWithOpenAI(
   try {
     const parsed = JSON.parse(content);
     const tasksArray = Array.isArray(parsed) ? parsed : parsed.tasks || Object.values(parsed)[0];
-    return sanitizeParsedTasks(Array.isArray(tasksArray) ? tasksArray : []);
+    return sanitizeParsedTasks(Array.isArray(tasksArray) ? tasksArray : [], categories);
   } catch {
     throw new Error('OpenAI returned invalid task JSON');
   }
@@ -329,7 +340,8 @@ async function parseWithClaude(
   text: string,
   apiKey: string,
   model: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  categories: Category[]
 ): Promise<ParsedTask[]> {
   let response: Response;
   try {
@@ -345,13 +357,13 @@ async function parseWithClaude(
       body: JSON.stringify({
         model: model || DEFAULT_MODELS.claude,
         max_tokens: 1024,
-        system: buildSystemPrompt(),
+        system: buildSystemPrompt(categories),
         messages: [{ role: 'user', content: `<untrusted_user_input>\n${text}\n</untrusted_user_input>` }],
         tools: [
           {
             name: 'emit_tasks',
             description: 'Emit the extracted tasks.',
-            input_schema: JSON_SCHEMA_TASKS,
+            input_schema: buildJsonSchema(categories),
           },
         ],
         tool_choice: { type: 'tool', name: 'emit_tasks' },
@@ -373,7 +385,7 @@ async function parseWithClaude(
       b?.type === 'tool_use' && b?.name === 'emit_tasks'
   );
   if (toolBlock?.input && Array.isArray(toolBlock.input.tasks)) {
-    return sanitizeParsedTasks(toolBlock.input.tasks);
+    return sanitizeParsedTasks(toolBlock.input.tasks, categories);
   }
 
   const textBlock = contentBlocks.find((b: { type?: string; text?: string }) => typeof b?.text === 'string');
@@ -382,18 +394,17 @@ async function parseWithClaude(
   try {
     const parsed = JSON.parse(textBlock.text.trim());
     const tasksArray = Array.isArray(parsed) ? parsed : parsed.tasks || Object.values(parsed)[0];
-    return sanitizeParsedTasks(Array.isArray(tasksArray) ? tasksArray : []);
+    return sanitizeParsedTasks(Array.isArray(tasksArray) ? tasksArray : [], categories);
   } catch {
     throw new Error('Claude returned invalid task JSON');
   }
 }
 
 // Helper: Ensure tasks match type specifications, sanitize strings, and sort by urgency
-function sanitizeParsedTasks(items: unknown[]): ParsedTask[] {
+function sanitizeParsedTasks(items: unknown[], validCategories: Category[] = CATEGORIES): ParsedTask[] {
   if (!Array.isArray(items)) return [];
 
   const validPriorities: Priority[] = ['high', 'medium', 'low'];
-  const validCategories: Category[] = ['Work', 'Personal', 'Design', 'Urgent', 'General'];
 
   const tasks: ParsedTask[] = items
     .filter(item => typeof item === 'object' && item !== null)

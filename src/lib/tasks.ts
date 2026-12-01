@@ -1,6 +1,14 @@
-import type { Category, Priority, RecurrenceRule, Subtask, Todo } from '../types/todo';
+import type { Category, CollectionItem, Priority, RecurrenceRule, Subtask, Todo } from '../types/todo';
 
-export const CATEGORIES: Category[] = ['Work', 'Personal', 'Design', 'Urgent', 'General'];
+export const DEFAULT_COLLECTIONS: CollectionItem[] = [
+  { name: 'Work', icon: 'briefcase' },
+  { name: 'Personal', icon: 'user' },
+  { name: 'Design', icon: 'palette' },
+  { name: 'Urgent', icon: 'flame' },
+  { name: 'General', icon: 'folder' },
+];
+
+export const CATEGORIES: Category[] = DEFAULT_COLLECTIONS.map(c => c.name);
 export const ESTIMATES = ['5m', '15m', '30m', '45m', '1h', '2h', '1d'];
 export const RECURRENCES: RecurrenceRule[] = ['daily', 'weekly', 'weekdays', 'monthly'];
 
@@ -20,7 +28,8 @@ export function normalizeTodo(input: unknown): Todo | null {
   if (!title) return null;
 
   const priority = PRIORITIES.find(p => p === raw.priority) ?? 'medium';
-  const category = CATEGORIES.find(c => c === raw.category) ?? 'General';
+  const rawCategory = typeof raw.category === 'string' ? raw.category.slice(0, 32).trim() : '';
+  const category = rawCategory || 'General';
   const dueDate =
     typeof raw.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dueDate)
       ? raw.dueDate

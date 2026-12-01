@@ -11,6 +11,7 @@ interface TaskRowProps {
   open: boolean;
   selected: boolean;
   showCategory: boolean;
+  categories?: string[];
   reorderable?: boolean;
   onSelect: () => void;
   onOpen: () => void;
@@ -30,6 +31,7 @@ export function TaskRow({
   open,
   selected,
   showCategory,
+  categories,
   reorderable = true,
   onSelect,
   onOpen,
@@ -279,6 +281,7 @@ export function TaskRow({
       {open && (
         <TaskDetail
           todo={todo}
+          categories={categories}
           onChange={onChange}
           onDelete={onDelete}
           onClose={onOpen}

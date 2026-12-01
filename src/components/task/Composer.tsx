@@ -25,7 +25,6 @@ const PRIORITY_DOT: Record<Priority, string> = {
   low: 'bg-subtle',
 };
 
-const CATEGORY_OPTIONS: ChipOption<Category>[] = CATEGORIES.map(c => ({ value: c, label: c }));
 const PRIORITY_OPTIONS: ChipOption<Priority>[] = [
   { value: 'low', label: 'Low', dotClass: 'bg-subtle' },
   { value: 'medium', label: 'Medium', dotClass: 'bg-warning' },
@@ -37,13 +36,21 @@ const RECURRENCE_OPTIONS: ChipOption<'' | RecurrenceRule>[] = [
 ];
 
 interface ComposerProps {
+  categories?: Category[];
   onAdd: (todo: NewTodo) => void;
   onAddBatch: (todos: NewTodo[]) => void;
   onOpenSettings: () => void;
   inputRef: RefObject<HTMLInputElement | null>;
 }
 
-export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: ComposerProps) {
+export function Composer({
+  categories = CATEGORIES,
+  onAdd,
+  onAddBatch,
+  onOpenSettings,
+  inputRef,
+}: ComposerProps) {
+  const categoryOptions: ChipOption<Category>[] = categories.map(c => ({ value: c, label: c }));
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<Category>('General');
   const [priority, setPriority] = useState<Priority>('medium');
@@ -65,7 +72,7 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
     if (notesOpen) notesRef.current?.focus();
   }, [notesOpen]);
 
-  const quick = parseQuickAdd(title);
+  const quick = parseQuickAdd(title, categories);
 
   const showMeta =
     focused ||
@@ -117,7 +124,7 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
     setWarning(null);
     setParsed(null);
     try {
-      const result = await parseTasksFromText(notes, { signal: controller.signal });
+      const result = await parseTasksFromText(notes, { signal: controller.signal, categories });
       setWarning(result.warning ?? null);
       if (!result.tasks.length) {
         setError('No tasks found. Add a little more detail and try again.');
@@ -231,7 +238,7 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
             <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
           <ChipSelect
             value={category}
-            options={CATEGORY_OPTIONS}
+            options={categoryOptions}
             onChange={setCategory}
             ariaLabel="Collection"
           />
@@ -342,7 +349,7 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
               {parsed.map(row => {
                 const { task } = row;
                 const nextPriority = PRIORITIES[(PRIORITIES.indexOf(task.priority) + 1) % PRIORITIES.length];
-                const nextCategory = CATEGORIES[(CATEGORIES.indexOf(task.category) + 1) % CATEGORIES.length];
+                const nextCategory = categories[(categories.indexOf(task.category) + 1) % categories.length] ?? 'General';
                 return (
                   <li key={row.id} className="flex flex-col gap-1 px-2.5 py-2">
                     <div className="flex items-center gap-2">

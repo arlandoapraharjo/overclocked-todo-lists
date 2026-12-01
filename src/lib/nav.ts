@@ -56,9 +56,9 @@ export function viewTitle(view: View): string {
   return view.slice(9);
 }
 
-export function countViews(todos: Todo[]): ViewCounts {
+export function countViews(todos: Todo[], categoryNames: Category[] = CATEGORIES): ViewCounts {
   const today = todayISO();
-  const categories = Object.fromEntries(CATEGORIES.map(c => [c, 0])) as Record<Category, number>;
+  const categories = Object.fromEntries(categoryNames.map(c => [c, 0])) as Record<Category, number>;
   const counts: ViewCounts = { inbox: 0, today: 0, upcoming: 0, all: todos.length, completed: 0, categories };
 
   for (const t of todos) {
@@ -67,7 +67,7 @@ export function countViews(todos: Todo[]): ViewCounts {
       continue;
     }
     counts.inbox += 1;
-    categories[t.category] += 1;
+    categories[t.category] = (categories[t.category] ?? 0) + 1;
     if (t.dueDate && t.dueDate <= today) counts.today += 1;
     else if (t.dueDate) counts.upcoming += 1;
   }

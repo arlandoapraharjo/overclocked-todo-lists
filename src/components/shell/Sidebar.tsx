@@ -1,43 +1,68 @@
+import { useEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
+  BookOpen,
   Briefcase,
   CalendarDays,
   Check,
   CheckCircle2,
+  Code2,
   Flame,
   Folder,
   Inbox,
   ListTodo,
   MoonStar,
   Palette,
+  Pencil,
+  Plus,
   Settings,
+  Star,
   Sun,
   SunMedium,
+  Trash2,
   User,
 } from 'lucide-react';
-import { CATEGORIES } from '../../lib/tasks';
+import { DEFAULT_COLLECTIONS } from '../../lib/tasks';
 import type { ViewCounts } from '../../lib/nav';
-import type { Category, View } from '../../types/todo';
+import type { CollectionIcon, CollectionItem, View } from '../../types/todo';
 import { cn } from '../../lib/utils';
 
 interface SidebarProps {
   view: View;
   counts: ViewCounts;
+  collections?: CollectionItem[];
   open: boolean;
   onNavigate: (view: View) => void;
+  onAddCollection?: (name: string, icon: CollectionIcon) => boolean;
+  onRenameCollection?: (oldName: string, newName: string) => boolean;
+  onDeleteCollection?: (name: string) => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenSettings: () => void;
 }
 
-const CATEGORY_ICONS: Record<Category, LucideIcon> = {
-  Work: Briefcase,
-  Personal: User,
-  Design: Palette,
-  Urgent: Flame,
-  General: Folder,
+const COLLECTION_ICONS: Record<CollectionIcon, LucideIcon> = {
+  folder: Folder,
+  briefcase: Briefcase,
+  user: User,
+  palette: Palette,
+  flame: Flame,
+  code: Code2,
+  book: BookOpen,
+  star: Star,
 };
+
+const ICON_ORDER: CollectionIcon[] = [
+  'folder',
+  'briefcase',
+  'user',
+  'palette',
+  'flame',
+  'code',
+  'book',
+  'star',
+];
 
 const SMART_LISTS: { view: View; label: string; icon: LucideIcon }[] = [
   { view: 'inbox', label: 'Inbox', icon: Inbox },
@@ -103,12 +128,32 @@ function NavItem({
 export function Sidebar({
   view,
   counts,
+  collections = DEFAULT_COLLECTIONS,
   open,
   onNavigate,
+  onAddCollection,
+  onRenameCollection,
+  onDeleteCollection,
   theme,
   onToggleTheme,
   onOpenSettings,
 }: SidebarProps) {
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newIcon, setNewIcon] = useState<CollectionIcon>('folder');
+  const [editingName, setEditingName] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+  const createInputRef = useRef<HTMLInputElement>(null);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (creating) createInputRef.current?.focus();
+  }, [creating]);
+
+  useEffect(() => {
+    if (editingName) renameInputRef.current?.focus();
+  }, [editingName]);
+
   const smartCount = (v: View) =>
     v === 'inbox'
       ? counts.inbox
@@ -119,6 +164,19 @@ export function Sidebar({
           : v === 'completed'
             ? counts.completed
             : counts.all;
+
+  function submitCreate() {
+    if (onAddCollection?.(newName, newIcon)) {
+      setNewName('');
+      setNewIcon('folder');
+      setCreating(false);
+    }
+  }
+
+  function submitRename(oldName: string) {
+    onRenameCollection?.(oldName, editDraft);
+    setEditingName(null);
+  }
 
   return (
     <aside
@@ -150,18 +208,126 @@ export function Sidebar({
           ))}
         </div>
 
-        <p className="px-2 pb-1 pt-5 text-[11px] font-medium text-subtle">Collections</p>
-        <div className="space-y-0.5">
-          {CATEGORIES.map(category => (
-            <NavItem
-              key={category}
-              active={view === `category:${category}`}
-              icon={CATEGORY_ICONS[category]}
-              label={category}
-              count={counts.categories[category]}
-              onClick={() => onNavigate(`category:${category}`)}
+        <div className="flex items-center justify-between px-2 pb-1 pt-5">
+          <p className="text-[11px] font-medium text-subtle">Collections</p>
+          {onAddCollection && (
+            <button
+              type="button"
+              onClick={() => {
+                setCreating(v => !v);
+                setNewName('');
+              }}
+              aria-label="New collection"
+              className="flex h-5 w-5 items-center justify-center rounded text-subtle transition-colors hover:bg-surface-hover hover:text-fg"
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
+
+        {creating && (
+          <div className="mb-1.5 flex items-center gap-1 px-1">
+            <button
+              type="button"
+              aria-label={`Collection icon: ${newIcon}`}
+              onClick={() =>
+                setNewIcon(ICON_ORDER[(ICON_ORDER.indexOf(newIcon) + 1) % ICON_ORDER.length])
+              }
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-bg text-muted hover:text-fg"
+            >
+              {(() => {
+                const Icon = COLLECTION_ICONS[newIcon];
+                return <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />;
+              })()}
+            </button>
+            <input
+              ref={createInputRef}
+              type="text"
+              value={newName}
+              maxLength={32}
+              placeholder="Collection…"
+              aria-label="New collection name"
+              onChange={e => setNewName(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  submitCreate();
+                } else if (e.key === 'Escape') {
+                  setCreating(false);
+                }
+              }}
+              className="h-7 min-w-0 flex-1 rounded-md border border-border bg-bg px-2 text-xs text-fg placeholder:text-subtle"
             />
-          ))}
+          </div>
+        )}
+
+        <div className="space-y-0.5">
+          {collections.map(col => {
+            const isProtected = col.name.toLowerCase() === 'general';
+            if (editingName === col.name) {
+              return (
+                <div key={col.name} className="px-1 py-0.5">
+                  <input
+                    ref={renameInputRef}
+                    type="text"
+                    value={editDraft}
+                    maxLength={32}
+                    aria-label={`Rename ${col.name}`}
+                    onChange={e => setEditDraft(e.target.value)}
+                    onBlur={() => submitRename(col.name)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        submitRename(col.name);
+                      } else if (e.key === 'Escape') {
+                        setEditingName(null);
+                      }
+                    }}
+                    className="h-7 w-full rounded-md border border-border-strong bg-bg px-2 text-xs text-fg"
+                  />
+                </div>
+              );
+            }
+
+            return (
+              <div key={col.name} className="group/col relative flex items-center">
+                <NavItem
+                  active={view === `category:${col.name}`}
+                  icon={COLLECTION_ICONS[col.icon] ?? Folder}
+                  label={col.name}
+                  count={counts.categories[col.name] ?? 0}
+                  onClick={() => onNavigate(`category:${col.name}`)}
+                />
+                {!isProtected && (onRenameCollection || onDeleteCollection) && (
+                  <div className="absolute right-6 hidden items-center gap-0.5 bg-panel pl-1 group-hover/col:flex group-focus-within/col:flex">
+                    {onRenameCollection && (
+                      <button
+                        type="button"
+                        aria-label={`Rename ${col.name}`}
+                        onClick={() => {
+                          setEditingName(col.name);
+                          setEditDraft(col.name);
+                        }}
+                        className="flex h-5 w-5 items-center justify-center rounded text-subtle hover:bg-surface-hover hover:text-fg"
+                      >
+                        <Pencil className="h-3 w-3" strokeWidth={1.75} />
+                      </button>
+                    )}
+                    {onDeleteCollection && (
+                      <button
+                        type="button"
+                        aria-label={`Delete ${col.name}`}
+                        onClick={() => onDeleteCollection(col.name)}
+                        className="flex h-5 w-5 items-center justify-center rounded text-subtle hover:bg-surface-hover hover:text-danger"
+                      >
+                        <Trash2 className="h-3 w-3" strokeWidth={1.75} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </nav>
 

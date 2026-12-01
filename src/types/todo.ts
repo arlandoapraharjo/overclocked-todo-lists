@@ -2,7 +2,22 @@ export type Priority = 'low' | 'medium' | 'high';
 
 export type RecurrenceRule = 'daily' | 'weekly' | 'weekdays' | 'monthly';
 
-export type Category = 'Work' | 'Personal' | 'Design' | 'Urgent' | 'General';
+export type Category = string;
+
+export type CollectionIcon =
+  | 'folder'
+  | 'briefcase'
+  | 'user'
+  | 'palette'
+  | 'flame'
+  | 'code'
+  | 'book'
+  | 'star';
+
+export interface CollectionItem {
+  name: string;
+  icon: CollectionIcon;
+}
 
 export interface Subtask {
   id: string;

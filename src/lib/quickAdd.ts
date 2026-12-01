@@ -31,7 +31,7 @@ function resolveDateToken(word: string): string | undefined {
  * Extracts inline quick-add tokens (#category, !priority, 30m, tomorrow/besok/fri)
  * from the composer input without mutating the user's draft text.
  */
-export function parseQuickAdd(input: string): QuickAddResult {
+export function parseQuickAdd(input: string, categories: Category[] = CATEGORIES): QuickAddResult {
   const tokens: QuickAddToken[] = [];
   let dueDate: string | undefined;
   let estimatedTime: string | undefined;
@@ -50,7 +50,7 @@ export function parseQuickAdd(input: string): QuickAddResult {
 
     if (part.startsWith('#') && part.length > 1) {
       const name = part.slice(1).toLowerCase();
-      const matched = CATEGORIES.find(c => c.toLowerCase() === name);
+      const matched = categories.find(c => c.toLowerCase().replace(/\s+/g, '-') === name || c.toLowerCase() === name);
       if (matched) {
         category = matched;
         tokens.push({ kind: 'category', raw: part, label: `#${matched}`, value: matched });

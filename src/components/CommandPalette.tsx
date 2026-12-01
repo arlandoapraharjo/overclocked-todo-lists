@@ -29,6 +29,7 @@ interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
   todos: Todo[];
+  categories?: Category[];
   theme: 'light' | 'dark';
   onNavigate: (view: View) => void;
   onOpenTask: (todo: Todo) => void;
@@ -68,6 +69,7 @@ export function CommandPalette({
   open,
   onClose,
   todos,
+  categories = CATEGORIES,
   theme,
   onNavigate,
   onOpenTask,
@@ -99,11 +101,11 @@ export function CommandPalette({
       icon: item.icon,
       run: () => onNavigate(item.view),
     })),
-    ...CATEGORIES.map(category => ({
+    ...categories.map(category => ({
       id: `category:${category}`,
       group: 'Go to',
       label: category,
-      icon: CATEGORY_ICONS[category],
+      icon: CATEGORY_ICONS[category] ?? Folder,
       run: () => onNavigate(`category:${category}`),
     })),
     { id: 'new', group: 'Actions', label: 'New task', icon: Plus, hint: 'n', run: onNewTask },
