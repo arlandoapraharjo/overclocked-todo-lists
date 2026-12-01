@@ -1,245 +1,215 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import type { Todo, Priority, Category, FilterStatus, TodoStats } from '../types/todo';
-import confetti from 'canvas-confetti';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Category, Priority, Todo } from '../types/todo';
+import { uid } from '../lib/tasks';
+import { normalizeTodo } from '../lib/tasks';
 
-const STORAGE_KEY = 'focusflow_todos_v1';
+const STORAGE_KEY = 'oc.tasks.v2';
+const LEGACY_KEY = 'focusflow_todos_v1';
 
-const INITIAL_TODOS: Todo[] = [
-  {
-    id: 'task-1',
-    title: 'Review quarterly product design sprint with team',
-    completed: false,
-    estimatedTime: '45m',
-    priority: 'high',
-    category: 'Work',
-    createdAt: Date.now() - 3600000,
-  },
-  {
-    id: 'task-2',
-    title: 'Integrate 21st.dev drag & drop motion interactions',
-    completed: false,
-    estimatedTime: '20m',
-    priority: 'high',
-    category: 'Design',
-    createdAt: Date.now() - 2400000,
-  },
-  {
-    id: 'task-3',
-    title: 'Update Geist font pairings & OLED dark tokens',
-    completed: true,
-    estimatedTime: '15m',
-    priority: 'medium',
-    category: 'Design',
-    createdAt: Date.now() - 1800000,
-    completedAt: Date.now() - 600000,
-  },
-  {
-    id: 'task-4',
-    title: 'Daily meditation & 15-minute hydration break',
-    completed: false,
-    estimatedTime: '15m',
-    priority: 'low',
-    category: 'Personal',
-    createdAt: Date.now() - 1200000,
-  },
-  {
-    id: 'task-5',
-    title: 'Deploy micro-animation test build to staging',
-    completed: false,
-    estimatedTime: '1h',
-    priority: 'medium',
-    category: 'Work',
-    createdAt: Date.now() - 600000,
-  },
-];
+const day = 86400000;
+// sv-SE formats as YYYY-MM-DD in local time.
+const iso = (days: number) => new Date(Date.now() + days * day).toLocaleDateString('sv-SE');
+
+function sampleTodos(): Todo[] {
+  const now = Date.now();
+  const base = { completed: false, createdAt: now };
+  return [
+    { ...base, id: uid(), title: 'Review the quarterly design sprint notes', priority: 'high', category: 'Work', dueDate: iso(0), estimatedTime: '45m' },
+    { ...base, id: uid(), title: 'Call the dentist and move the appointment', priority: 'medium', category: 'Personal', dueDate: iso(0), estimatedTime: '15m' },
+    { ...base, id: uid(), title: 'Write the onboarding doc for the new API', priority: 'medium', category: 'Work', dueDate: iso(2), estimatedTime: '1h' },
+    { ...base, id: uid(), title: 'Polish the pricing page spacing', priority: 'low', category: 'Design', estimatedTime: '30m' },
+    { ...base, id: uid(), title: 'Back up the laptop before the weekend', priority: 'low', category: 'General', dueDate: iso(3), estimatedTime: '15m' },
+    { ...base, id: uid(), title: 'Deploy the staging build', priority: 'high', category: 'Work', completed: true, completedAt: now - day, estimatedTime: '20m' },
+  ];
+}
+
+function readArray(key: string): unknown[] | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadTodos(): Todo[] {
+  for (const key of [STORAGE_KEY, LEGACY_KEY]) {
+    const arr = readArray(key);
+    if (!arr) continue;
+    const list = arr.map(normalizeTodo).filter((t): t is Todo => t !== null);
+    if (list.length > 0 || arr.length === 0) return list;
+  }
+  return sampleTodos();
+}
+
+interface UndoEntry {
+  label: string;
+  mode: 'insert' | 'replace';
+  snapshot: Todo[];
+  items?: { todo: Todo; index: number }[];
+}
+
+export interface NewTodo {
+  title: string;
+  category: Category;
+  priority: Priority;
+  dueDate?: string;
+  estimatedTime?: string;
+}
 
 export function useTodos() {
-  const [todos, setTodos] = useState<Todo[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load tasks from localStorage', e);
-    }
-    return INITIAL_TODOS;
-  });
+  const [todos, setTodos] = useState<Todo[]>(loadTodos);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [undoState, setUndoState] = useState<{ label: string; at: number } | null>(null);
 
-  const [filterStatus, setFilterStatus] = useState<FilterStatus>('all');
-  const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
-  const [selectedPriority, setSelectedPriority] = useState<Priority | 'all'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const todosRef = useRef(todos);
+  todosRef.current = todos;
+  const undoRef = useRef<UndoEntry | null>(null);
 
-  // Persist to localStorage with debounce to preserve 60fps frame rates
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
-      } catch (e) {
-        console.error('Failed to save tasks to localStorage', e);
+        setStorageError(null);
+      } catch {
+        setStorageError('Could not save to this browser. Your latest changes are not stored.');
       }
     }, 250);
     return () => clearTimeout(timer);
   }, [todos]);
 
-  // Lightweight non-blocking confetti
-  const triggerConfetti = useCallback(() => {
-    try {
-      const confettiFn = typeof confetti === 'function' ? confetti : (confetti as unknown as { default: typeof confetti })?.default;
-      if (typeof confettiFn === 'function') {
-        confettiFn({
-          particleCount: 20,
-          spread: 45,
-          ticks: 70,
-          scalar: 0.7,
-          origin: { y: 0.8 },
-          colors: ['#38bdf8', '#818cf8', '#c084fc', '#34d399', '#f472b6'],
-          disableForReducedMotion: true,
-        });
-      }
-    } catch (_) {}
+  const recordUndo = useCallback((entry: UndoEntry) => {
+    undoRef.current = entry;
+    setUndoState({ label: entry.label, at: Date.now() });
   }, []);
 
-  const addTodo = useCallback((
-    title: string,
-    estimatedTime?: string,
-    priority: Priority = 'medium',
-    category: Category = 'General'
-  ) => {
-    if (!title.trim()) return;
+  const expireUndo = useCallback(() => {
+    undoRef.current = null;
+    setUndoState(null);
+  }, []);
 
-    const newTodo: Todo = {
-      id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title: title.trim(),
+  const undo = useCallback(() => {
+    const entry = undoRef.current;
+    if (!entry) return;
+    undoRef.current = null;
+    setUndoState(null);
+    setTodos(prev => {
+      if (entry.mode === 'replace') return entry.snapshot;
+      const next = [...prev];
+      [...(entry.items ?? [])]
+        .sort((a, b) => a.index - b.index)
+        .forEach(({ todo, index }) => next.splice(Math.min(index, next.length), 0, todo));
+      return next;
+    });
+  }, []);
+
+  const addTodo = useCallback((input: NewTodo) => {
+    const title = input.title.trim();
+    if (!title) return;
+    const todo: Todo = {
+      id: uid(),
+      title: title.slice(0, 150),
       completed: false,
-      estimatedTime: estimatedTime?.trim() || undefined,
-      priority,
-      category,
+      priority: input.priority,
+      category: input.category,
+      dueDate: input.dueDate || undefined,
+      estimatedTime: input.estimatedTime || undefined,
       createdAt: Date.now(),
     };
-
-    setTodos(prev => [newTodo, ...prev]);
+    setTodos(prev => [todo, ...prev]);
   }, []);
 
-  const addBatchTodos = useCallback((parsedTasks: { title: string; estimatedTime?: string; priority: Priority; category: Category }[]) => {
-    if (!parsedTasks.length) return;
-    const newItems: Todo[] = parsedTasks.map((t, idx) => ({
-      id: `task-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-      title: t.title.trim(),
-      completed: false,
-      estimatedTime: t.estimatedTime?.trim() || undefined,
-      priority: t.priority,
-      category: t.category,
-      createdAt: Date.now() - idx * 1000,
-    }));
-    setTodos(prev => [...newItems, ...prev]);
-  }, []);
+  const addBatch = useCallback(
+    (items: NewTodo[]) => {
+      const now = Date.now();
+      const created = items
+        .filter(t => t.title.trim())
+        .map((t, i) => ({
+          id: uid(),
+          title: t.title.trim().slice(0, 150),
+          completed: false,
+          priority: t.priority,
+          category: t.category,
+          dueDate: t.dueDate || undefined,
+          estimatedTime: t.estimatedTime || undefined,
+          createdAt: now - i,
+        }));
+      if (created.length) setTodos(prev => [...created, ...prev]);
+    },
+    []
+  );
 
-  const toggleComplete = useCallback((id: string) => {
-    setTodos(prev => {
-      const item = prev.find(t => t.id === id);
-      const willBeCompleted = !item?.completed;
-      if (willBeCompleted) {
-        triggerConfetti();
-      }
-      return prev.map(t =>
+  const toggleTodo = useCallback((id: string) => {
+    setTodos(prev =>
+      prev.map(t =>
         t.id === id
           ? {
               ...t,
               completed: !t.completed,
-              completedAt: !t.completed ? Date.now() : undefined,
+              completedAt: t.completed ? undefined : Date.now(),
+              updatedAt: Date.now(),
             }
           : t
-      );
-    });
-  }, [triggerConfetti]);
-
-  const deleteTodo = useCallback((id: string) => {
-    setTodos(prev => prev.filter(t => t.id !== id));
+      )
+    );
   }, []);
 
-  const editTodo = useCallback((id: string, updates: Partial<Omit<Todo, 'id' | 'createdAt'>>) => {
-    setTodos(prev => prev.map(t => (t.id === id ? { ...t, ...updates } : t)));
+  const updateTodo = useCallback((id: string, patch: Partial<Todo>) => {
+    setTodos(prev => prev.map(t => (t.id === id ? { ...t, ...patch, updatedAt: Date.now() } : t)));
   }, []);
 
-  // Safe reordering that never loses items hidden by filters
-  const reorderTodos = useCallback((newFilteredTodos: Todo[]) => {
-    setTodos(prev => {
-      const isFiltered = filterStatus !== 'all' || selectedCategory !== 'all' || selectedPriority !== 'all' || searchQuery.trim().length > 0;
-      if (!isFiltered) {
-        return newFilteredTodos;
-      }
-      const newFilteredIds = new Set(newFilteredTodos.map(t => t.id));
-      const nonFiltered = prev.filter(t => !newFilteredIds.has(t.id));
-      return [...newFilteredTodos, ...nonFiltered];
-    });
-  }, [filterStatus, selectedCategory, selectedPriority, searchQuery]);
+  const deleteTodo = useCallback(
+    (id: string) => {
+      const list = todosRef.current;
+      const index = list.findIndex(t => t.id === id);
+      if (index === -1) return;
+      recordUndo({ label: 'Task deleted', mode: 'insert', snapshot: list, items: [{ todo: list[index], index }] });
+      setTodos(list.filter(t => t.id !== id));
+    },
+    [recordUndo]
+  );
 
   const clearCompleted = useCallback(() => {
-    setTodos(prev => prev.filter(t => !t.completed));
-  }, []);
+    const list = todosRef.current;
+    const items = list.flatMap((todo, index) => (todo.completed ? [{ todo, index }] : []));
+    if (!items.length) return;
+    recordUndo({ label: 'Completed tasks cleared', mode: 'insert', snapshot: list, items });
+    setTodos(list.filter(t => !t.completed));
+  }, [recordUndo]);
 
-  const markAllComplete = useCallback(() => {
-    setTodos(prev => prev.map(t => ({ ...t, completed: true, completedAt: t.completedAt || Date.now() })));
-    triggerConfetti();
-  }, [triggerConfetti]);
+  const replaceTodos = useCallback(
+    (next: Todo[], label: string) => {
+      recordUndo({ label, mode: 'replace', snapshot: todosRef.current });
+      setTodos(next);
+    },
+    [recordUndo]
+  );
 
-  const resetToSample = useCallback(() => {
-    setTodos(INITIAL_TODOS);
-  }, []);
-
-  // Memoized filtered todos
-  const filteredTodos = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return todos.filter(todo => {
-      if (filterStatus === 'active' && todo.completed) return false;
-      if (filterStatus === 'completed' && !todo.completed) return false;
-      if (selectedCategory !== 'all' && todo.category !== selectedCategory) return false;
-      if (selectedPriority !== 'all' && todo.priority !== selectedPriority) return false;
-      if (q) {
-        return (
-          todo.title.toLowerCase().includes(q) ||
-          todo.category.toLowerCase().includes(q) ||
-          (todo.estimatedTime && todo.estimatedTime.toLowerCase().includes(q))
-        );
-      }
-      return true;
+  const reorderTodos = useCallback((nextVisible: Todo[]) => {
+    const ids = new Set(nextVisible.map(t => t.id));
+    setTodos(prev => {
+      let i = 0;
+      return prev.map(t => (ids.has(t.id) ? nextVisible[i++] : t));
     });
-  }, [todos, filterStatus, selectedCategory, selectedPriority, searchQuery]);
-
-  // Memoized stats
-  const stats: TodoStats = useMemo(() => {
-    const total = todos.length;
-    const completed = todos.filter(t => t.completed).length;
-    const pending = total - completed;
-    const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-    return { total, completed, pending, percent };
-  }, [todos]);
+  }, []);
 
   return {
     todos,
-    filteredTodos,
-    stats,
-    filterStatus,
-    setFilterStatus,
-    selectedCategory,
-    setSelectedCategory,
-    selectedPriority,
-    setSelectedPriority,
-    searchQuery,
-    setSearchQuery,
+    storageError,
     addTodo,
-    addBatchTodos,
-    toggleComplete,
+    addBatch,
+    toggleTodo,
+    updateTodo,
     deleteTodo,
-    editTodo,
-    reorderTodos,
     clearCompleted,
-    markAllComplete,
-    resetToSample,
+    replaceTodos,
+    reorderTodos,
+    canUndo: !!undoState,
+    undoLabel: undoState?.label ?? '',
+    undoAt: undoState?.at ?? 0,
+    undo,
+    expireUndo,
   };
 }

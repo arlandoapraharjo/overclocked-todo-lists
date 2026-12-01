@@ -1,216 +1,245 @@
-import { useEffect, useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Command, 
-  CheckCircle2, 
-  Trash2, 
-  RotateCcw, 
-  SunMedium, 
-  MoonStar, 
-  ListFilter, 
-  Plus, 
-  Sparkles,
-  LayoutGrid
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import {
+  Briefcase,
+  CalendarDays,
+  CheckCircle2,
+  Download,
+  Flame,
+  Folder,
+  Inbox,
+  ListTodo,
+  MoonStar,
+  Palette,
+  Plus,
+  Search,
+  Settings,
+  Sun,
+  SunMedium,
+  Trash2,
+  User,
 } from 'lucide-react';
-import type { FilterStatus } from '../types/todo';
+import { CATEGORIES } from '../lib/tasks';
+import type { Category, Todo, View } from '../types/todo';
+import { cn } from '../lib/utils';
+import { Dialog } from './ui/Dialog';
 
 interface CommandPaletteProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
-  onMarkAllComplete: () => void;
-  onClearCompleted: () => void;
-  onResetSample: () => void;
+  todos: Todo[];
+  theme: 'light' | 'dark';
+  onNavigate: (view: View) => void;
+  onOpenTask: (todo: Todo) => void;
+  onNewTask: () => void;
   onToggleTheme: () => void;
-  isDark: boolean;
-  onFilterChange: (status: FilterStatus) => void;
-  onFocusAdd: () => void;
-  onOpenAISettings?: () => void;
+  onOpenSettings: () => void;
+  onExport: () => void;
+  onClearCompleted: () => void;
 }
 
+interface Item {
+  id: string;
+  group: string;
+  label: string;
+  icon: LucideIcon;
+  hint?: string;
+  run: () => void;
+}
+
+const CATEGORY_ICONS: Record<Category, LucideIcon> = {
+  Work: Briefcase,
+  Personal: User,
+  Design: Palette,
+  Urgent: Flame,
+  General: Folder,
+};
+
+const SMART: { view: View; label: string; icon: LucideIcon }[] = [
+  { view: 'inbox', label: 'Inbox', icon: Inbox },
+  { view: 'today', label: 'Today', icon: Sun },
+  { view: 'upcoming', label: 'Upcoming', icon: CalendarDays },
+  { view: 'all', label: 'All tasks', icon: ListTodo },
+  { view: 'completed', label: 'Completed', icon: CheckCircle2 },
+];
+
 export function CommandPalette({
-  isOpen,
+  open,
   onClose,
-  onMarkAllComplete,
-  onClearCompleted,
-  onResetSample,
+  todos,
+  theme,
+  onNavigate,
+  onOpenTask,
+  onNewTask,
   onToggleTheme,
-  isDark,
-  onFilterChange,
-  onFocusAdd,
-  onOpenAISettings,
+  onOpenSettings,
+  onExport,
+  onClearCompleted,
 }: CommandPaletteProps) {
-  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      inputRef.current?.focus();
-      setSearch('');
-    }
-  }, [isOpen]);
+    if (!open) return;
+    setQuery('');
+    setIndex(0);
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
+    return () => window.clearTimeout(timer);
+  }, [open]);
 
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (isOpen) onClose();
-      } else if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleGlobalKeyDown);
-    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [isOpen, onClose]);
+  useEffect(() => setIndex(0), [query]);
 
-  const ACTIONS = [
+  const q = query.trim().toLowerCase();
+
+  const items: Item[] = [
+    ...SMART.map(item => ({
+      id: item.view,
+      group: 'Go to',
+      label: item.label,
+      icon: item.icon,
+      run: () => onNavigate(item.view),
+    })),
+    ...CATEGORIES.map(category => ({
+      id: `category:${category}`,
+      group: 'Go to',
+      label: category,
+      icon: CATEGORY_ICONS[category],
+      run: () => onNavigate(`category:${category}`),
+    })),
+    { id: 'new', group: 'Actions', label: 'New task', icon: Plus, hint: 'n', run: onNewTask },
     {
-      id: 'add',
-      label: 'Create new task',
-      icon: Plus,
-      run: () => {
-        onClose();
-        onFocusAdd();
-      },
-    },
-    {
-      id: 'ai-settings',
-      label: 'Configure AI Provider & API Keys',
-      icon: Sparkles,
-      run: () => {
-        onClose();
-        if (onOpenAISettings) onOpenAISettings();
-      },
-    },
-    {
-      id: 'mark-all',
-      label: 'Mark all tasks completed',
-      icon: CheckCircle2,
-      run: () => {
-        onMarkAllComplete();
-        onClose();
-      },
-    },
-    {
-      id: 'clear-done',
-      label: 'Clear completed tasks',
-      icon: Trash2,
-      run: () => {
-        onClearCompleted();
-        onClose();
-      },
+      id: 'settings',
+      group: 'Actions',
+      label: 'Settings',
+      icon: Settings,
+      run: onOpenSettings,
     },
     {
       id: 'theme',
-      label: `Switch to ${isDark ? 'Light' : 'Dark'} mode`,
-      icon: isDark ? SunMedium : MoonStar,
-      run: () => {
-        onToggleTheme();
-        onClose();
-      },
+      group: 'Actions',
+      label: `Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`,
+      icon: theme === 'dark' ? SunMedium : MoonStar,
+      run: onToggleTheme,
     },
     {
-      id: 'filter-active',
-      label: 'Show only active tasks',
-      icon: ListFilter,
-      run: () => {
-        onFilterChange('active');
-        onClose();
-      },
+      id: 'export',
+      group: 'Actions',
+      label: 'Export tasks as JSON',
+      icon: Download,
+      run: onExport,
     },
     {
-      id: 'filter-all',
-      label: 'Show all tasks',
-      icon: ListFilter,
-      run: () => {
-        onFilterChange('all');
-        onClose();
-      },
+      id: 'clear',
+      group: 'Actions',
+      label: 'Clear completed tasks',
+      icon: Trash2,
+      run: onClearCompleted,
     },
-    {
-      id: 'reset',
-      label: 'Reset to sample tasks',
-      icon: RotateCcw,
-      run: () => {
-        onResetSample();
-        onClose();
-      },
-    },
-  ];
+    ...(q
+      ? todos
+          .filter(t => t.title.toLowerCase().includes(q))
+          .slice(0, 6)
+          .map(todo => ({
+            id: `task:${todo.id}`,
+            group: 'Tasks',
+            label: todo.title,
+            icon: ListTodo,
+            hint: todo.category,
+            run: () => onOpenTask(todo),
+          }))
+      : []),
+  ].filter(item => !q || item.group === 'Tasks' || item.label.toLowerCase().includes(q));
 
-  const filteredActions = ACTIONS.filter(a =>
-    a.label.toLowerCase().includes(search.toLowerCase())
-  );
+  const activeIndex = items.length ? Math.min(index, items.length - 1) : -1;
+
+  function activate(item: Item | undefined) {
+    if (!item) return;
+    onClose();
+    item.run();
+  }
+
+  function handleKeys(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setIndex(i => (items.length ? (i + 1) % items.length : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setIndex(i => (items.length ? (i - 1 + items.length) % items.length : 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      activate(items[activeIndex]);
+    }
+  }
+
+  let lastGroup = '';
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 px-4">
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
-          />
+    <Dialog open={open} onClose={onClose} labelledBy="palette-title" className="max-w-[640px]">
+      <h2 id="palette-title" className="sr-only">
+        Command palette
+      </h2>
 
-          {/* Dialog */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: -10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: -10 }}
-            transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="relative w-full max-w-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden z-10"
-          >
-            {/* Search Input Bar */}
-            <div className="flex items-center px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 gap-2.5">
-              <Command className="w-4 h-4 text-zinc-400 shrink-0" />
-              <input
-                ref={inputRef}
-                type="text"
-                placeholder="Type a command or action..."
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                className="w-full bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 outline-none"
-              />
-              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-400 border border-zinc-200 dark:border-zinc-700">
-                ESC
-              </kbd>
-            </div>
+      <div
+        className="flex items-center gap-2.5 border-b border-border px-4"
+        onKeyDown={handleKeys}
+      >
+        <Search className="h-4 w-4 shrink-0 text-subtle" strokeWidth={1.75} />
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder="Search tasks or run a command…"
+          aria-label="Search tasks or commands"
+          className="h-11 flex-1 bg-transparent text-sm placeholder:text-subtle"
+        />
+        <kbd className="text-[10px] font-mono text-subtle">esc</kbd>
+      </div>
 
-            {/* Actions List */}
-            <div className="p-2 max-h-72 overflow-y-auto space-y-1">
-              {filteredActions.length === 0 ? (
-                <div className="text-center py-6 text-xs text-zinc-400">
-                  No matching commands found
-                </div>
-              ) : (
-                filteredActions.map(action => {
-                  const Icon = action.icon;
-                  return (
-                    <button
-                      key={action.id}
-                      onClick={action.run}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-left cursor-pointer"
-                    >
-                      <div className="w-6 h-6 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-zinc-500">
-                        <Icon className="w-3.5 h-3.5" />
-                      </div>
-                      <span>{action.label}</span>
-                    </button>
-                  );
-                })
+      <div className="max-h-[50vh] overflow-y-auto p-2" onKeyDown={handleKeys}>
+        {items.length === 0 && (
+          <p className="py-6 text-center text-xs text-muted">No matching commands or tasks.</p>
+        )}
+
+        {items.map((item, i) => {
+          const Icon = item.icon;
+          const showGroup = item.group !== lastGroup;
+          lastGroup = item.group;
+          return (
+            <div key={item.id}>
+              {showGroup && (
+                <p className="px-2 pb-1 pt-3 text-[11px] font-medium text-subtle first:pt-1">
+                  {item.group}
+                </p>
               )}
+              <button
+                type="button"
+                onMouseEnter={() => setIndex(i)}
+                onClick={() => activate(item)}
+                className={cn(
+                  'relative flex h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] transition-colors',
+                  i === activeIndex ? 'bg-surface-hover text-fg' : 'text-muted hover:bg-surface-hover'
+                )}
+              >
+                {i === activeIndex && (
+                  <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-accent" aria-hidden />
+                )}
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span className="flex-1 truncate">{item.label}</span>
+                {item.hint && (
+                  <span className="font-mono text-[11px] text-subtle">{item.hint}</span>
+                )}
+              </button>
             </div>
+          );
+        })}
+      </div>
 
-            {/* Footer Bar */}
-            <div className="px-4 py-2 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 flex items-center justify-between text-[11px] text-zinc-400 font-mono">
-              <span>Navigation: Click or Enter</span>
-              <span>⌘K to toggle</span>
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+      <div className="flex items-center justify-between border-t border-border px-4 py-2 text-[11px] font-mono text-subtle">
+        <span>↑↓ navigate · ↵ open</span>
+        <span>esc close</span>
+      </div>
+    </Dialog>
   );
 }

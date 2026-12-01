@@ -9,24 +9,22 @@
 
 An overengineered management dashboard to meet my needs because I don't find any suitable replacement app for it.
 
-This app has two view modes: **Unified List** and an interactive **Tasks Bento Widget**. With **Brain Dump** feature that extracts discrete tasks, auto-assigns domains, sets durations, and prioritizes by urgency from unstructured text or audio (wip).
+A quiet, local task workspace: one sidebar, one list, and a note attached to every task. **Brain Dump** extracts discrete tasks, assigns domains, sets durations, and prioritizes by urgency from unstructured text or audio (wip).
 
 ---
 
 ## Key Features
 
-- **Dual View Modes:**
-  - **Unified List:** A clean, high-speed vertical task list featuring drag-and-drop reordering, instant completion with celebratory confetti (`canvas-confetti`), urgency indicators, and swipe deletion.
-  - **Tasks Bento Widget:** An interactive categorized dashboard where widgets smoothly slide out of the way in real time as you drag across grid slots, snapping tactilely into place upon release.
+- **Single Task Surface:**
+  - One vertical list with drag-and-drop reordering, inline notes and metadata editing, keyboard selection (`j`/`k`, `x`, `Enter`, `⌫`), and undo for destructive actions.
+  - Smart lists (Inbox, Today, Upcoming, All, Completed) plus collections, with live counts and an estimated-time remaining readout.
 - **AI Brain Dump Engine:**
   - Extracts discrete tasks, auto-assigns domains (`Work`, `Personal`, `Design`, `Urgent`, `General`), sets durations, and prioritizes by urgency from unstructured text or audio notes (wip).
   - Supports direct client-side browser connections to Google Gemini, OpenAI, and Anthropic Claude, plus an offline heuristic fallback requiring zero API keys.
-- **Animated Pattern Cloud Shader:**
-  - High-performance WebGL background featuring procedural terrain noise, neon topographic lines, and sand-ripple wavy motion.
 - **Theme Transitions:**
-  - Dark and Light mode support with hardware-accelerated fade transitions across the UI and shader color uniforms.
+  - Dark and light mode from one set of design tokens, applied before first paint so there is no flash.
 - **Command Palette (`⌘K` / `Ctrl+K`):**
-  - Spotlight-style keyboard navigation for rapid task filtering, view toggling, batch actions, and configuration.
+  - Spotlight-style keyboard navigation for rapid task search, navigation, batch actions, and configuration.
 - **Client-Side Privacy First:**
   - Direct browser-to-provider API calls. No intermediary proxy or logging servers storing your tasks or keys.
   - Flexible key persistence: keep keys in memory for the active session or save with XOR-masking locally with a one-click panic wipe.
@@ -58,25 +56,30 @@ Designed with client-side zero-trust security and defense-in-depth:
 ## Project Structure
 
 ```text
-├── index.html                  # Strict CSP & defense-in-depth security meta tags
+├── index.html                  # Strict CSP, pre-paint theme script & security meta tags
+├── docs/                       # PRD, design system, refactor plan
 ├── src/
 │   ├── components/
-│   │   ├── AISettingsModal.tsx      # Credential management, storage policies & wipe action
-│   │   ├── AnimatedPatternCloud.tsx # WebGL topographic neon wavy shader background
+│   │   ├── shell/                   # Sidebar, TopBar, PageHeader
+│   │   ├── task/                    # Composer, TaskList, TaskRow, TaskDetail
+│   │   ├── ui/                      # Dialog (native <dialog>), Toast
 │   │   ├── CommandPalette.tsx       # Global ⌘K spotlight interface
-│   │   ├── FilterBar.tsx            # Status & category filter pill bar
-│   │   ├── Header.tsx               # Dynamic greeting, progress indicator & view switcher
-│   │   ├── TaskInput.tsx            # Dual single/batch input with character counters & Brain Dump
-│   │   ├── TodoItem.tsx             # Compact list item with motion drag controls & animations
-│   │   └── WidgetGrid.tsx           # Tasks Bento Widget with dynamic tiling & drop snap
+│   │   └── SettingsDialog.tsx       # Theme, credentials, import/export, danger zone
 │   ├── hooks/
-│   │   └── useTodos.ts              # Persistent task state, filtering & batch operations
+│   │   └── useTodos.ts              # Task state, v1→v2 migration, undo, reordering
+│   ├── lib/
+│   │   ├── backup.ts                # JSON export / validated import
+│   │   ├── date.ts                  # Due-date formatting & overdue checks
+│   │   ├── duration.ts              # Estimate parsing & summing
+│   │   ├── nav.ts                   # Smart lists, collections, counts
+│   │   ├── tasks.ts                 # Categories, estimates, normalizeTodo
+│   │   └── utils.ts                 # cn() class merge
 │   ├── services/
 │   │   ├── aiParser.ts              # Multi-provider task extractor with prompt injection defense
 │   │   └── aiSettings.ts            # Secure credential storage & obfuscation utilities
 │   ├── types/
-│   │   └── todo.ts                  # Domain models (Todo, Priority, Category, FilterStatus)
-│   ├── index.css                    # Tailwind CSS v4 design tokens & theme transitions
+│   │   └── todo.ts                  # Domain models (Todo, View, Priority, Category)
+│   ├── index.css                    # Tailwind v4 design tokens, dark/light themes
 │   └── main.tsx                     # React 19 entrypoint
 ├── .env.example                # Safe environment variable template
 └── .gitignore                  # Production Git exclusions (.env, node_modules, dist)
@@ -138,7 +141,7 @@ npm install
 
 ### 2. Configure Environment (Optional)
 
-API keys can be supplied directly through the in-app **AI Settings Modal** (`⌘K` → `AI Settings` or click the Brain Dump trigger).
+API keys can be supplied directly through the in-app **Settings** dialog (`⌘K` → `Settings`, the gear in the sidebar, or "AI settings" in the composer's Paste-notes panel).
 
 Alternatively, you can copy the environment template for local development:
 
@@ -169,19 +172,23 @@ The optimized static production bundle will be generated in `dist/`.
 
 | Shortcut | Action |
 | :--- | :--- |
-| `⌘K` / `Ctrl+K` | Open Spotlight Command Palette |
-| `Enter` | Focus / Expand quick task input |
-| `⌘Enter` / `Ctrl+Enter` | Execute AI Brain Dump task extraction |
-| `Esc` | Close modals / cancel active task creation |
+| `⌘K` / `Ctrl+K` | Open the Command Palette |
+| `n` | Focus the new-task composer |
+| `/` | Focus search |
+| `j` / `k` or `↓` / `↑` | Move through the task list |
+| `x` / `Space` | Toggle the selected task |
+| `Enter` | Open / close the selected task's detail |
+| `⌫` / `Delete` | Delete the selected task (with undo) |
+| `⌘Z` / `Ctrl+Z` | Undo the last delete, clear, or import |
+| `⌘Enter` / `Ctrl+Enter` | Run AI task extraction from pasted notes |
+| `Esc` | Close dialogs, search, or the detail panel |
 
 ---
 
 ## Design References & Acknowledgments
 
-- **Animated Pattern Cloud** WebGL shader background by [@ashishrajwaniai01](https://21st.dev/@ashishrajwaniai01).
 - Interactive drag-and-drop primitives inspired by [@0xUrvish](https://21st.dev/@0xUrvish) and [@ddoemonn](https://21st.dev/@ddoemonn).
 - Vanishing task micro-interactions inspired by [@uniquesonu](https://21st.dev/@uniquesonu).
-- Draggable Bento Widget Grid concept inspired by [@carolinaraulino](https://21st.dev/@carolinaraulino).
 
 ---
 

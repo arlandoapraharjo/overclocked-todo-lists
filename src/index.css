@@ -2,72 +2,201 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
+@theme inline {
   --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Geist Mono', monospace;
-  --color-zinc-850: #18181b;
-  --color-zinc-925: #0e0e11;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-reading: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-focus: var(--focus);
+}
+
+:root {
+  --bg: #fbfbfa;
+  --panel: #f4f4f2;
+  --surface: #ffffff;
+  --surface-hover: #eeeeeb;
+  --border: #e4e4e1;
+  --border-strong: #d0d0cc;
+  --fg: #191919;
+  --muted: #5f5f68;
+  --subtle: #8a8a93;
+  --accent: #5b57e0;
+  --accent-hover: #4a46cc;
+  --accent-fg: #ffffff;
+  --success: #1a7f37;
+  --warning: #9a6700;
+  --danger: #cf222e;
+  --focus: #5b57e0;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0f0f11;
+  --panel: #0b0b0d;
+  --surface: #161619;
+  --surface-hover: #1c1c21;
+  --border: #26262c;
+  --border-strong: #36363e;
+  --fg: #ececef;
+  --muted: #a2a2ad;
+  --subtle: #71717c;
+  --accent: #8b87ff;
+  --accent-hover: #a5a1ff;
+  --accent-fg: #101014;
+  --success: #3fb950;
+  --warning: #d29922;
+  --danger: #f85149;
+  --focus: #8b87ff;
+  color-scheme: dark;
 }
 
 @layer base {
-  :root {
-    --bg-page: #f8fafc;
-    --card-bg: #ffffff;
-    --card-border: rgba(0, 0, 0, 0.08);
-    --text-primary: #09090b;
-    --text-secondary: #71717a;
-    --input-bg: #f4f4f5;
-  }
-
-  .dark {
-    --bg-page: #09090b;
-    --card-bg: #141416;
-    --card-border: rgba(255, 255, 255, 0.08);
-    --text-primary: #f4f4f5;
-    --text-secondary: #a1a1aa;
-    --input-bg: #18181b;
-  }
-
   body {
     font-family: var(--font-sans);
-    background-color: transparent;
-    color: var(--text-primary);
-    overflow-x: hidden;
+    background-color: var(--bg);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 24%, transparent);
+  }
+
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.55);
+  }
+
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
 }
 
-/* Custom minimal scrollbar */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(160, 160, 160, 0.2);
+  background: var(--border-strong);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(160, 160, 160, 0.4);
+  background: var(--subtle);
 }
 
-/* Touch none for drag handles */
-.touch-none {
-  touch-action: none;
+/* Native <dialog> enter/leave, no JS. Browsers without @starting-style just snap. */
+dialog {
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
+  transition:
+    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    overlay 160ms allow-discrete,
+    display 160ms allow-discrete;
+}
+dialog[open] {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+dialog::backdrop {
+  opacity: 0;
+  transition:
+    opacity 160ms ease-out,
+    overlay 160ms allow-discrete,
+    display 160ms allow-discrete;
+}
+dialog[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 
-/* Smooth global fade transition when toggling theme */
-html.theme-transition,
-html.theme-transition *,
-html.theme-transition *::before,
-html.theme-transition *::after {
-  transition: background-color 350ms cubic-bezier(0.4, 0, 0.2, 1),
-              border-color 350ms cubic-bezier(0.4, 0, 0.2, 1),
-              color 250ms cubic-bezier(0.4, 0, 0.2, 1),
-              fill 250ms cubic-bezier(0.4, 0, 0.2, 1),
-              stroke 250ms cubic-bezier(0.4, 0, 0.2, 1),
-              box-shadow 350ms cubic-bezier(0.4, 0, 0.2, 1) !important;
-  transition-delay: 0s !important;
+/* Strikethrough that draws itself across the task title. */
+.strike {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 50%;
+  background-size: 0% 1px;
+  transition: background-size 180ms ease-out;
+}
+.strike[data-done='true'] {
+  background-size: 100% 1px;
 }
 
+.panel-in {
+  animation: panel-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.row-in {
+  animation: row-in 140ms ease-out both;
+}
+.toast-in {
+  animation: toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.toast-timer {
+  animation: toast-timer 6s linear forwards;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

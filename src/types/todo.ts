@@ -5,19 +5,21 @@ export type Category = 'Work' | 'Personal' | 'Design' | 'Urgent' | 'General';
 export interface Todo {
   id: string;
   title: string;
+  notes?: string;
   completed: boolean;
-  estimatedTime?: string; // e.g. "15m", "1h", "45m"
   priority: Priority;
   category: Category;
+  dueDate?: string; // YYYY-MM-DD
+  estimatedTime?: string; // "15m", "1h 30m"
   createdAt: number;
+  updatedAt?: number;
   completedAt?: number;
 }
 
-export type FilterStatus = 'all' | 'active' | 'completed';
-
-export interface TodoStats {
-  total: number;
-  completed: number;
-  pending: number;
-  percent: number;
-}
+export type View =
+  | 'inbox'
+  | 'today'
+  | 'upcoming'
+  | 'all'
+  | 'completed'
+  | `category:${Category}`;

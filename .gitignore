@@ -53,3 +53,4 @@ Thumbs.db
 .gemini/
 mcp_config.json
 mcp_client_*.py
+__pycache__/
