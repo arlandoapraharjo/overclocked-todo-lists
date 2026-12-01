@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { CheckCircle2 } from 'lucide-react';
 import type { Category, Priority, Todo } from '../../types/todo';
-import { CATEGORIES, ESTIMATES } from '../../lib/tasks';
+import { CATEGORIES } from '../../lib/tasks';
+import { ChipSelect, type ChipOption } from '../ui/ChipSelect';
+import { DatePicker } from '../ui/DatePicker';
+import { EstimateCombobox } from '../ui/EstimateCombobox';
 
 interface TaskDetailProps {
   todo: Todo;
@@ -11,8 +14,12 @@ interface TaskDetailProps {
   onClose: () => void;
 }
 
-const field =
-  'h-7 rounded-md border border-border-strong bg-surface px-1.5 text-xs text-muted transition-colors hover:border-subtle';
+const CATEGORY_OPTIONS: ChipOption<Category>[] = CATEGORIES.map(c => ({ value: c, label: c }));
+const PRIORITY_OPTIONS: ChipOption<Priority>[] = [
+  { value: 'low', label: 'Low', dotClass: 'bg-subtle' },
+  { value: 'medium', label: 'Medium', dotClass: 'bg-warning' },
+  { value: 'high', label: 'High', dotClass: 'bg-danger' },
+];
 
 export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProps) {
   const [saved, setSaved] = useState(false);
@@ -25,11 +32,6 @@ export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProp
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setSaved(true), 800);
   }
-
-  const estimates =
-    todo.estimatedTime && !ESTIMATES.includes(todo.estimatedTime)
-      ? [todo.estimatedTime, ...ESTIMATES]
-      : ESTIMATES;
 
   return (
     <motion.div
@@ -67,51 +69,31 @@ export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProp
       />
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <input
-          type="date"
-          value={todo.dueDate ?? ''}
-          onChange={e => onChange({ dueDate: e.target.value || undefined })}
-          aria-label="Due date"
-          className={`${field} w-[8.5rem]`}
+        <DatePicker
+          value={todo.dueDate}
+          onChange={d => onChange({ dueDate: d })}
+          ariaLabel="Due date"
         />
 
-        <select
-          value={todo.estimatedTime ?? ''}
-          onChange={e => onChange({ estimatedTime: e.target.value || undefined })}
-          aria-label="Estimate"
-          className={field}
-        >
-          <option value="">No estimate</option>
-          {estimates.map(t => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
+        <EstimateCombobox
+          value={todo.estimatedTime}
+          onChange={e => onChange({ estimatedTime: e })}
+          ariaLabel="Estimate"
+        />
 
-        <select
+        <ChipSelect
           value={todo.priority}
-          onChange={e => onChange({ priority: e.target.value as Priority })}
-          aria-label="Priority"
-          className={field}
-        >
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-        </select>
+          options={PRIORITY_OPTIONS}
+          onChange={p => onChange({ priority: p })}
+          ariaLabel="Priority"
+        />
 
-        <select
+        <ChipSelect
           value={todo.category}
-          onChange={e => onChange({ category: e.target.value as Category })}
-          aria-label="Collection"
-          className={field}
-        >
-          {CATEGORIES.map(c => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          options={CATEGORY_OPTIONS}
+          onChange={c => onChange({ category: c })}
+          ariaLabel="Collection"
+        />
 
         <span
           className="ml-auto flex items-center gap-1 text-[11px] text-success transition-opacity"

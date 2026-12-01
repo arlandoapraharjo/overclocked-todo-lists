@@ -3,7 +3,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Check, Loader2, Plus, Sparkles, X } from 'lucide-react';
 import { parseTasksFromText, type ParsedTask } from '../../services/aiParser';
 import { formatDue } from '../../lib/date';
-import { CATEGORIES, ESTIMATES } from '../../lib/tasks';
+import { CATEGORIES } from '../../lib/tasks';
+import { ChipSelect, type ChipOption } from '../ui/ChipSelect';
+import { DatePicker } from '../ui/DatePicker';
+import { EstimateCombobox } from '../ui/EstimateCombobox';
 import type { NewTodo } from '../../hooks/useTodos';
 import type { Category, Priority } from '../../types/todo';
 
@@ -21,15 +24,19 @@ const PRIORITY_DOT: Record<Priority, string> = {
   low: 'bg-subtle',
 };
 
+const CATEGORY_OPTIONS: ChipOption<Category>[] = CATEGORIES.map(c => ({ value: c, label: c }));
+const PRIORITY_OPTIONS: ChipOption<Priority>[] = [
+  { value: 'low', label: 'Low', dotClass: 'bg-subtle' },
+  { value: 'medium', label: 'Medium', dotClass: 'bg-warning' },
+  { value: 'high', label: 'High', dotClass: 'bg-danger' },
+];
+
 interface ComposerProps {
   onAdd: (todo: NewTodo) => void;
   onAddBatch: (todos: NewTodo[]) => void;
   onOpenSettings: () => void;
   inputRef: RefObject<HTMLInputElement | null>;
 }
-
-const field =
-  'h-7 rounded-md border border-border-strong bg-surface px-1.5 text-xs text-muted transition-colors hover:border-subtle';
 
 export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: ComposerProps) {
   const [title, setTitle] = useState('');
@@ -181,51 +188,31 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
             className="overflow-hidden border-t border-border"
           >
             <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
-          <select
+          <ChipSelect
             value={category}
-            onChange={e => setCategory(e.target.value as Category)}
-            aria-label="Collection"
-            className={field}
-          >
-            {CATEGORIES.map(c => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-
-          <input
-            type="date"
-            value={dueDate}
-            onChange={e => setDueDate(e.target.value)}
-            aria-label="Due date"
-            className={`${field} w-[8.5rem]`}
+            options={CATEGORY_OPTIONS}
+            onChange={setCategory}
+            ariaLabel="Collection"
           />
 
-          <select
-            value={estimate}
-            onChange={e => setEstimate(e.target.value)}
-            aria-label="Estimate"
-            className={field}
-          >
-            <option value="">No estimate</option>
-            {ESTIMATES.map(t => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
+          <DatePicker
+            value={dueDate || undefined}
+            onChange={d => setDueDate(d ?? '')}
+            ariaLabel="Due date"
+          />
 
-          <select
+          <EstimateCombobox
+            value={estimate || undefined}
+            onChange={e => setEstimate(e ?? '')}
+            ariaLabel="Estimate"
+          />
+
+          <ChipSelect
             value={priority}
-            onChange={e => setPriority(e.target.value as Priority)}
-            aria-label="Priority"
-            className={`${field} capitalize`}
-          >
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-          </select>
+            options={PRIORITY_OPTIONS}
+            onChange={setPriority}
+            ariaLabel="Priority"
+          />
 
           <button
             type="button"
