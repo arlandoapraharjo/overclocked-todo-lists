@@ -52,14 +52,15 @@ export function sanitizeRawInput(rawText: string): string {
 }
 
 /**
- * Sanitizes task string fields to prevent Stored XSS if malicious HTML/JS is extracted.
+ * Sanitizes task string fields. Control characters and bidi overrides are always
+ * stripped; HTML tags are stripped only for AI output (React escapes everything else).
  */
-function sanitizeString(str: string): string {
-  return str
-    .replace(/<[^>]*>/g, '') // Strip HTML tags
-    .replace(/javascript:/gi, '') // Strip javascript: pseudo protocol
-    .replace(/data:/gi, '') // Strip inline data URI triggers
-    .trim();
+function sanitizeString(str: string, stripTags = false): string {
+  let out = str
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    .replace(/[\u202A-\u202E\u2066-\u2069]/g, '');
+  if (stripTags) out = out.replace(/<[^>]*>/g, '');
+  return out.trim();
 }
 
 const SYSTEM_SECURITY_PROMPT = `You are a strict task extraction engine. Analyze the user text and extract discrete, actionable tasks.
@@ -257,14 +258,14 @@ function sanitizeParsedTasks(items: unknown[]): ParsedTask[] {
       const obj = item as Record<string, unknown>;
       // Sanitize and constrain title
       const rawTitle = String(obj.title || obj.task || obj.name || '');
-      const title = sanitizeString(rawTitle).slice(0, MAX_TITLE_LENGTH);
+      const title = sanitizeString(rawTitle, true).slice(0, MAX_TITLE_LENGTH);
 
       // Validate priority enum strictly
       const rawPriority = String(obj.priority || '').toLowerCase() as Priority;
       const priority = validPriorities.includes(rawPriority) ? rawPriority : 'medium';
 
       // Validate category enum strictly
-      const rawCategory = sanitizeString(String(obj.category || 'General'));
+      const rawCategory = sanitizeString(String(obj.category || 'General'), true);
       let category: Category = 'General';
       for (const cat of validCategories) {
         if (rawCategory.toLowerCase() === cat.toLowerCase()) {
@@ -276,7 +277,7 @@ function sanitizeParsedTasks(items: unknown[]): ParsedTask[] {
       // Sanitize estimatedTime
       let estimatedTime: string | undefined;
       if (obj.estimatedTime) {
-        const cleanTime = sanitizeString(String(obj.estimatedTime)).slice(0, 20);
+        const cleanTime = sanitizeString(String(obj.estimatedTime), true).slice(0, 20);
         if (cleanTime) estimatedTime = cleanTime;
       }
 
