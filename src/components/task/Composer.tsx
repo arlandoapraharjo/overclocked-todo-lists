@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Loader2, Plus, Sparkles, X } from 'lucide-react';
 import { parseTasksFromText, type ParsedTask } from '../../services/aiParser';
 import { CATEGORIES, ESTIMATES } from '../../lib/tasks';
@@ -87,11 +88,14 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
 
   return (
     <div
-      className="rounded-lg border border-border bg-surface transition-colors focus-within:border-border-strong"
+      className="group rounded-lg border border-border bg-surface transition-colors focus-within:border-border-strong"
       onFocus={() => setFocused(true)}
     >
       <form onSubmit={submit} className="flex items-center gap-2 px-3">
-        <Plus className="h-4 w-4 shrink-0 text-subtle" strokeWidth={2} />
+        <Plus
+          className="h-4 w-4 shrink-0 text-subtle transition-[transform,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:rotate-90 group-focus-within:text-accent"
+          strokeWidth={2}
+        />
         <input
           ref={inputRef}
           type="text"
@@ -111,8 +115,19 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
         </button>
       </form>
 
-      {showMeta && (
-        <div className="panel-in flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2">
+      <AnimatePresence initial={false}>
+        {showMeta && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{
+              height: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+              opacity: { duration: 0.15 },
+            }}
+            className="overflow-hidden border-t border-border"
+          >
+            <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
           <select
             value={category}
             onChange={e => setCategory(e.target.value as Category)}
@@ -167,11 +182,24 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
             <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
             Paste notes
           </button>
-        </div>
-      )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {notesOpen && (
-        <div className="space-y-2 border-t border-border p-3">
+      <AnimatePresence initial={false}>
+        {notesOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{
+              height: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+              opacity: { duration: 0.15 },
+            }}
+            className="overflow-hidden border-t border-border"
+          >
+            <div className="space-y-2 p-3">
           <textarea
             ref={notesRef}
             value={notes}
@@ -244,9 +272,11 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
             >
               <X className="h-3.5 w-3.5" strokeWidth={2} />
             </button>
-          </div>
-        </div>
-      )}
+            </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

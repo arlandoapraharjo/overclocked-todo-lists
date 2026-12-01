@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { CheckCircle2 } from 'lucide-react';
 import type { Category, Priority, Todo } from '../../types/todo';
 import { CATEGORIES, ESTIMATES } from '../../lib/tasks';
@@ -31,7 +32,12 @@ export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProp
       : ESTIMATES;
 
   return (
-    <div className="panel-in mb-1 ml-8 mr-2 mt-1 space-y-2.5 rounded-lg border border-border bg-surface p-3">
+    <motion.div
+      initial={{ opacity: 0, y: -6, scale: 0.99 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+      className="mb-1 ml-8 mr-2 mt-1 space-y-2.5 rounded-lg border border-border bg-surface p-3"
+    >
       <input
         type="text"
         value={todo.title}
@@ -133,6 +139,6 @@ export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProp
           Done
         </button>
       </div>
-    </div>
+    </motion.div>
   );
 }

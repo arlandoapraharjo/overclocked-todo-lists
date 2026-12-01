@@ -144,7 +144,7 @@ export function TaskList({
 
     return (
       <div className="panel-in py-16 text-center">
-        <ListTodo className="mx-auto h-5 w-5 text-subtle" strokeWidth={1.5} />
+        <ListTodo className="empty-float mx-auto h-5 w-5 text-subtle" strokeWidth={1.5} />
         <p className="mt-3 text-[15px] font-semibold">{empty.title}</p>
         <p className="mt-1 text-[13px] text-muted">{empty.hint}</p>
         <button

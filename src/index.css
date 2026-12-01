@@ -155,13 +155,19 @@ dialog[open]::backdrop {
 }
 
 .panel-in {
-  animation: panel-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .row-in {
-  animation: row-in 140ms ease-out both;
+  animation: row-in 160ms ease-out both;
 }
-.toast-in {
-  animation: toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.fade-in {
+  animation: fade-in 200ms ease-out both;
+}
+.empty-float {
+  animation: empty-float 3.2s ease-in-out infinite;
+}
+.dot-pop {
+  animation: dot-pop 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .toast-timer {
   animation: toast-timer 6s linear forwards;
@@ -170,18 +176,33 @@ dialog[open]::backdrop {
 @keyframes panel-in {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-4px) scale(0.99);
   }
 }
 @keyframes row-in {
   from {
     opacity: 0;
+    transform: translateY(2px);
   }
 }
-@keyframes toast-in {
+@keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+  }
+}
+@keyframes empty-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes dot-pop {
+  from {
+    transform: scale(0.5);
+    opacity: 0.4;
   }
 }
 @keyframes toast-timer {

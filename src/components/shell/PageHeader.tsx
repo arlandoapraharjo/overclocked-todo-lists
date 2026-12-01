@@ -1,3 +1,5 @@
+import { motion } from 'motion/react';
+
 interface PageHeaderProps {
   title: string;
   meta: string;
@@ -20,9 +22,11 @@ export function PageHeader({ title, meta, percent }: PageHeaderProps) {
           aria-label="Tasks completed"
           className="h-[3px] w-full overflow-hidden rounded-full bg-border"
         >
-          <div
-            className="h-full rounded-full bg-accent transition-[width] duration-200"
-            style={{ width: `${percent}%` }}
+          <motion.div
+            initial={false}
+            animate={{ width: `${percent}%` }}
+            transition={{ type: 'spring', stiffness: 140, damping: 22 }}
+            className="h-full rounded-full bg-accent"
           />
         </div>
       )}

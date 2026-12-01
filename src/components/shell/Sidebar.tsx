@@ -66,24 +66,35 @@ function NavItem({
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors',
+        'group relative flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors',
         active
-          ? 'bg-surface-hover text-fg'
+          ? 'text-fg'
           : 'text-muted hover:bg-surface-hover hover:text-fg'
       )}
     >
       {active && (
         <motion.span
+          layoutId="sidebar-active-bg"
+          transition={{ type: 'spring', stiffness: 480, damping: 40 }}
+          className="absolute inset-0 rounded-md bg-surface-hover"
+          aria-hidden
+        />
+      )}
+      {active && (
+        <motion.span
           layoutId="sidebar-active"
-          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ type: 'spring', stiffness: 480, damping: 40 }}
           className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent"
           aria-hidden
         />
       )}
-      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-      <span className="flex-1 truncate text-left">{label}</span>
+      <Icon
+        className="relative h-4 w-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-6 group-hover:scale-110"
+        strokeWidth={1.75}
+      />
+      <span className="relative flex-1 truncate text-left">{label}</span>
       {count > 0 && (
-        <span className="font-mono text-[11px] tabular-nums text-subtle">{count}</span>
+        <span className="relative font-mono text-[11px] tabular-nums text-subtle">{count}</span>
       )}
     </button>
   );
@@ -113,7 +124,7 @@ export function Sidebar({
     <aside
       aria-label="Workspace"
       className={cn(
-        'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-panel transition-transform duration-200',
+        'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-panel transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
         'min-[900px]:static min-[900px]:w-[248px] min-[900px]:translate-x-0',
         open ? 'translate-x-0' : '-translate-x-full'
       )}
@@ -162,9 +173,23 @@ export function Sidebar({
           className="flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-fg"
         >
           {theme === 'dark' ? (
-            <SunMedium className="h-4 w-4" strokeWidth={1.75} />
+            <motion.span
+              key="sun"
+              initial={{ rotate: -60, scale: 0.6, opacity: 0 }}
+              animate={{ rotate: 0, scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+            >
+              <SunMedium className="h-4 w-4" strokeWidth={1.75} />
+            </motion.span>
           ) : (
-            <MoonStar className="h-4 w-4" strokeWidth={1.75} />
+            <motion.span
+              key="moon"
+              initial={{ rotate: 60, scale: 0.6, opacity: 0 }}
+              animate={{ rotate: 0, scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+            >
+              <MoonStar className="h-4 w-4" strokeWidth={1.75} />
+            </motion.span>
           )}
         </button>
         <button

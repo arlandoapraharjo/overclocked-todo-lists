@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MotionConfig } from 'motion/react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
 import { useTodos } from './hooks/useTodos';
 import { Sidebar } from './components/shell/Sidebar';
 import { TopBar } from './components/shell/TopBar';
@@ -152,7 +152,7 @@ export default function App() {
       <div className="flex h-dvh overflow-hidden bg-bg text-fg">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/50 min-[900px]:hidden"
+          className="fade-in fixed inset-0 z-30 bg-black/50 min-[900px]:hidden"
           onClick={() => setSidebarOpen(false)}
           aria-hidden
         />
@@ -219,9 +219,9 @@ export default function App() {
         </main>
       </div>
 
-      {canUndo && (
-        <Toast key={undoAt} message={undoLabel} actionLabel="Undo" onAction={undo} />
-      )}
+      <AnimatePresence mode="wait">
+        {canUndo && <Toast key={undoAt} message={undoLabel} actionLabel="Undo" onAction={undo} />}
+      </AnimatePresence>
 
       <CommandPalette
         open={paletteOpen}

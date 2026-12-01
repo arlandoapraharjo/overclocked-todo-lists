@@ -44,6 +44,7 @@ export function TaskRow({
       dragListener={false}
       dragControls={dragControls}
       layout="position"
+      whileHover={{ y: -1 }}
       whileDrag={{ zIndex: 30, boxShadow: '0 12px 32px rgb(0 0 0 / 0.24)' }}
       className="group relative rounded-md"
     >
@@ -55,7 +56,9 @@ export function TaskRow({
         )}
       >
         {selected && (
-          <span
+          <motion.span
+            layoutId="task-selected"
+            transition={{ type: 'spring', stiffness: 480, damping: 38 }}
             className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent"
             aria-hidden
           />
@@ -100,13 +103,18 @@ export function TaskRow({
               strokeWidth={3}
               strokeLinecap="round"
               strokeLinejoin="round"
-              className={cn(
-                'h-3 w-3 transition-opacity duration-150',
-                todo.completed ? 'opacity-100' : 'opacity-0'
-              )}
+              className="h-3 w-3"
               aria-hidden
             >
-              <path d="M5 12.5L10 17.5L19 7.5" />
+              <motion.path
+                d="M5 12.5L10 17.5L19 7.5"
+                initial={false}
+                animate={{ pathLength: todo.completed ? 1 : 0, opacity: todo.completed ? 1 : 0 }}
+                transition={{
+                  pathLength: { duration: 0.2, ease: 'easeOut' },
+                  opacity: { duration: 0.1 },
+                }}
+              />
             </svg>
           </motion.span>
         </button>
@@ -122,7 +130,10 @@ export function TaskRow({
           className="min-w-0 flex-1 text-left"
         >
           <span
-            className={cn('block truncate text-sm', todo.completed ? 'text-muted' : 'text-fg')}
+            className={cn(
+              'block truncate text-sm transition-colors duration-150',
+              todo.completed ? 'text-muted' : 'text-fg'
+            )}
           >
             <span className="strike" data-done={todo.completed}>
               {todo.title}
@@ -154,10 +165,11 @@ export function TaskRow({
             </span>
           )}
           <span
+            key={todo.priority}
             role="img"
             aria-label={`${todo.priority} priority`}
             title={`${todo.priority} priority`}
-            className={cn('h-1.5 w-1.5 rounded-full', PRIORITY_DOT[todo.priority])}
+            className={cn('dot-pop h-1.5 w-1.5 rounded-full', PRIORITY_DOT[todo.priority])}
           />
         </div>
 
@@ -169,7 +181,7 @@ export function TaskRow({
             onDelete();
           }}
           className={cn(
-            'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-subtle opacity-0 transition-opacity hover:bg-surface hover:text-danger focus-visible:opacity-100 group-hover:opacity-100',
+            'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-subtle opacity-0 transition-[opacity,transform,background-color,color] duration-150 hover:scale-110 hover:bg-surface hover:text-danger focus-visible:opacity-100 group-hover:opacity-100',
             selected && 'opacity-100'
           )}
         >

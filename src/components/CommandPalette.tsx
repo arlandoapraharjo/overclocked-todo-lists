@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { motion } from 'motion/react';
 import type { LucideIcon } from 'lucide-react';
 import {
   Briefcase,
@@ -223,7 +224,12 @@ export function CommandPalette({
                 )}
               >
                 {i === activeIndex && (
-                  <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-accent" aria-hidden />
+                  <motion.span
+                    layoutId="palette-active"
+                    transition={{ type: 'spring', stiffness: 520, damping: 42 }}
+                    className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-accent"
+                    aria-hidden
+                  />
                 )}
                 <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span className="flex-1 truncate">{item.label}</span>
