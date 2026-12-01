@@ -35,13 +35,19 @@ describe('useTodos', () => {
     const { result } = renderHook(() => useTodos());
 
     act(() => {
-      result.current.addTodo({ title: '  New task  ', category: 'Work', priority: 'high' });
+      result.current.addTodo({
+        title: '  New task  ',
+        category: 'Work',
+        priority: 'high',
+        notes: 'from pasted notes',
+      });
     });
 
     expect(result.current.todos[0]).toMatchObject({
       title: 'New task',
       category: 'Work',
       priority: 'high',
+      notes: 'from pasted notes',
       completed: false,
     });
   });

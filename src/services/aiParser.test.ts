@@ -97,6 +97,23 @@ describe('parseWithLocalHeuristics', () => {
   it('ignores fragments of three characters or fewer', () => {
     expect(parseWithLocalHeuristics('ok')).toEqual([]);
   });
+
+  it('extracts dueDate for today, tomorrow, besok, lusa, and weekday names', () => {
+    vi.useFakeTimers();
+    try {
+      // Monday 2026-03-02
+      vi.setSystemTime(new Date(2026, 2, 2, 10, 0, 0));
+
+      expect(parseWithLocalHeuristics('Submit report today')[0].dueDate).toBe('2026-03-02');
+      expect(parseWithLocalHeuristics('Buy milk tomorrow')[0].dueDate).toBe('2026-03-03');
+      expect(parseWithLocalHeuristics('Kirim laporan besok')[0].dueDate).toBe('2026-03-03');
+      expect(parseWithLocalHeuristics('Meeting lusa')[0].dueDate).toBe('2026-03-04');
+      expect(parseWithLocalHeuristics('Deploy on Friday')[0].dueDate).toBe('2026-03-06');
+      expect(parseWithLocalHeuristics('Sync next Monday')[0].dueDate).toBe('2026-03-09');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('parseTasksFromText', () => {
@@ -161,26 +178,93 @@ describe('parseTasksFromText', () => {
     expect(result.tasks[0].title).toBe('Buy milk');
   });
 
-  it('sends the Claude browser-access header', async () => {
+  it('sends the Claude browser-access header and forced tool call', async () => {
     settings.mockReturnValue({
       provider: 'claude',
       apiKey: 'sk-ant-test',
       model: 'claude-test',
       storageMode: 'session',
     });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(okResponse({ content: [{ text: '[{"title":"Claude task"}]' }] }));
+    const fetchMock = vi.fn().mockResolvedValue(
+      okResponse({
+        content: [
+          {
+            type: 'tool_use',
+            name: 'emit_tasks',
+            input: {
+              tasks: [
+                {
+                  title: 'Claude task',
+                  priority: 'medium',
+                  category: 'Work',
+                  estimatedTime: '30m',
+                  dueDate: '2026-03-05',
+                  notes: 'from sprint',
+                },
+              ],
+            },
+          },
+        ],
+      })
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await parseTasksFromText('Plan the sprint');
     expect(result.source).toBe('ai');
+    expect(result.tasks[0]).toMatchObject({
+      title: 'Claude task',
+      category: 'Work',
+      dueDate: '2026-03-05',
+      notes: 'from sprint',
+    });
     const [, init] = fetchMock.mock.calls[0];
     expect(init.headers).toMatchObject({
       'anthropic-dangerous-direct-browser-access': 'true',
       'x-api-key': 'sk-ant-test',
     });
-    expect(init.body).toContain('"model":"claude-test"');
+    const body = JSON.parse(init.body);
+    expect(body.model).toBe('claude-test');
+    expect(body.tool_choice).toEqual({ type: 'tool', name: 'emit_tasks' });
+    expect(body.tools[0].name).toBe('emit_tasks');
+  });
+
+  it('sends structured output schemas for Gemini and OpenAI', async () => {
+    settings.mockReturnValue({
+      provider: 'gemini',
+      apiKey: 'key',
+      model: 'gemini-test',
+      storageMode: 'session',
+    });
+    const geminiFetch = vi.fn().mockResolvedValue(
+      okResponse({
+        candidates: [
+          { content: { parts: [{ text: JSON.stringify({ tasks: [{ title: 'Gem task' }] }) }] } },
+        ],
+      })
+    );
+    vi.stubGlobal('fetch', geminiFetch);
+    await parseTasksFromText('Gem task');
+    const geminiBody = JSON.parse(geminiFetch.mock.calls[0][1].body);
+    expect(geminiBody.generationConfig.responseSchema).toBeDefined();
+
+    settings.mockReturnValue({
+      provider: 'openai',
+      apiKey: 'key',
+      model: 'openai-test',
+      storageMode: 'session',
+    });
+    const openaiFetch = vi.fn().mockResolvedValue(
+      okResponse({
+        choices: [{ message: { content: JSON.stringify({ tasks: [{ title: 'OAI task' }] }) } }],
+      })
+    );
+    vi.stubGlobal('fetch', openaiFetch);
+    await parseTasksFromText('OAI task');
+    const openaiBody = JSON.parse(openaiFetch.mock.calls[0][1].body);
+    expect(openaiBody.response_format).toMatchObject({
+      type: 'json_schema',
+      json_schema: { strict: true },
+    });
   });
 
   it('strips tags from AI titles and sorts by priority', async () => {
@@ -218,8 +302,35 @@ describe('parseTasksFromText', () => {
     expect(result.tasks[0].category).toBe('Work');
   });
 
-  it('falls back with a warning when AI output is not valid JSON', async () => {
+  it('validates AI due dates and sanitizes notes', async () => {
     settings.mockReturnValue({
+      provider: 'gemini',
+      apiKey: 'key',
+      model: 'gemini-test',
+      storageMode: 'session',
+    });
+    const payload = [
+      { title: 'Ship', dueDate: '02/30/2026', notes: '<b>context</b>' },
+      { title: 'Call', dueDate: 'tomorrow', notes: '' },
+      { title: 'Pay', dueDate: '2026-03-01' },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        okResponse({ candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }] })
+      )
+    );
+
+    const result = await parseTasksFromText('tasks');
+    const byTitle = Object.fromEntries(result.tasks.map(t => [t.title, t]));
+    expect(byTitle.Ship.dueDate).toBeUndefined();
+    expect(byTitle.Ship.notes).toBe('context');
+    expect(byTitle.Call.dueDate).toBeUndefined();
+    expect(byTitle.Call.notes).toBeUndefined();
+    expect(byTitle.Pay.dueDate).toBe('2026-03-01');
+  });
+
+  it('falls back with a warning when AI output is not valid JSON', async () => {    settings.mockReturnValue({
       provider: 'gemini',
       apiKey: 'key',
       model: 'gemini-test',
@@ -294,5 +405,60 @@ describe('parseTasksFromText', () => {
     const result = await parseTasksFromText('   ');
     expect(result).toEqual({ tasks: [], source: 'local' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('throws AbortError when cancelled by the caller', async () => {
+    settings.mockReturnValue({
+      provider: 'openai',
+      apiKey: 'key',
+      model: 'openai-test',
+      storageMode: 'session',
+    });
+    const controller = new AbortController();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        });
+      })
+    );
+
+    const promise = parseTasksFromText('Buy milk', { signal: controller.signal });
+    controller.abort();
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('falls back with a timeout warning after 20s', async () => {
+    vi.useFakeTimers();
+    try {
+      settings.mockReturnValue({
+        provider: 'openai',
+        apiKey: 'key',
+        model: 'openai-test',
+        storageMode: 'session',
+      });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+          return new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('Aborted', 'AbortError'));
+            });
+          });
+        })
+      );
+
+      const promise = parseTasksFromText('Buy milk');
+      await vi.advanceTimersByTimeAsync(20_000);
+      const result = await promise;
+      expect(result.source).toBe('local');
+      expect(result.warning).toContain('timed out');
+      expect(result.tasks[0].title).toBe('Buy milk');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

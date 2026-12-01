@@ -1,10 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Loader2, Plus, Sparkles, X } from 'lucide-react';
+import { Check, Loader2, Plus, Sparkles, X } from 'lucide-react';
 import { parseTasksFromText, type ParsedTask } from '../../services/aiParser';
+import { formatDue } from '../../lib/date';
 import { CATEGORIES, ESTIMATES } from '../../lib/tasks';
 import type { NewTodo } from '../../hooks/useTodos';
 import type { Category, Priority } from '../../types/todo';
+
+interface PreviewRow {
+  id: number;
+  checked: boolean;
+  task: ParsedTask;
+}
+
+const PRIORITIES: Priority[] = ['low', 'medium', 'high'];
+
+const PRIORITY_DOT: Record<Priority, string> = {
+  high: 'bg-danger',
+  medium: 'bg-warning',
+  low: 'bg-subtle',
+};
 
 interface ComposerProps {
   onAdd: (todo: NewTodo) => void;
@@ -27,10 +42,11 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
   const [notesOpen, setNotesOpen] = useState(false);
   const [notes, setNotes] = useState('');
   const [parsing, setParsing] = useState(false);
-  const [parsed, setParsed] = useState<ParsedTask[] | null>(null);
+  const [parsed, setParsed] = useState<PreviewRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (notesOpen) notesRef.current?.focus();
@@ -40,9 +56,12 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
     focused || !!title || !!dueDate || !!estimate || notesOpen || priority !== 'medium' || category !== 'General';
 
   function resetNotes() {
+    abortRef.current?.abort();
+    abortRef.current = null;
     setNotesOpen(false);
     setNotes('');
     setParsed(null);
+    setParsing(false);
     setError(null);
     setWarning(null);
   }
@@ -65,28 +84,58 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
 
   async function extract() {
     if (!notes.trim() || parsing) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setParsing(true);
     setError(null);
     setWarning(null);
     setParsed(null);
     try {
-      const result = await parseTasksFromText(notes);
+      const result = await parseTasksFromText(notes, { signal: controller.signal });
       setWarning(result.warning ?? null);
       if (!result.tasks.length) {
         setError('No tasks found. Add a little more detail and try again.');
       } else {
-        setParsed(result.tasks);
+        setParsed(result.tasks.map((task, id) => ({ id, checked: true, task })));
       }
-    } catch {
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') return;
       setError('Extraction failed. Check your AI settings or try again.');
     } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
       setParsing(false);
     }
   }
 
+  function cancelExtract() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setParsing(false);
+  }
+
+  function updateRow(id: number, patch: Partial<PreviewRow> | { taskPatch: Partial<ParsedTask> }) {
+    setParsed(prev =>
+      prev
+        ? prev.map(row => {
+            if (row.id !== id) return row;
+            if ('taskPatch' in patch) {
+              return { ...row, task: { ...row.task, ...patch.taskPatch } };
+            }
+            return { ...row, ...patch };
+          })
+        : null
+    );
+  }
+
+  const selectedRows = parsed?.filter(r => r.checked && r.task.title.trim()) ?? [];
+
   function addParsed() {
-    if (!parsed) return;
-    onAddBatch(parsed);
+    if (!selectedRows.length) return;
+    onAddBatch(selectedRows.map(r => r.task));
     resetNotes();
   }
 
@@ -240,13 +289,105 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
             </div>
           )}
 
-          {parsed && (
-            <ul className="space-y-0.5 text-xs text-muted">
-              {parsed.map((task, i) => (
-                <li key={i} className="truncate">
-                  {task.title}
-                </li>
+          {parsing && (
+            <div className="space-y-1.5 rounded-md border border-border bg-bg p-2" aria-live="polite">
+              {[0, 1, 2].map(n => (
+                <div key={n} className="flex items-center gap-2 py-1">
+                  <div className="h-4 w-4 shrink-0 rounded-sm bg-surface-hover animate-pulse" />
+                  <div className="h-3 flex-1 rounded bg-surface-hover animate-pulse" />
+                  <div className="h-4 w-12 rounded bg-surface-hover animate-pulse" />
+                </div>
               ))}
+            </div>
+          )}
+
+          {parsed && (
+            <ul className="divide-y divide-border rounded-md border border-border bg-bg">
+              {parsed.map(row => {
+                const { task } = row;
+                const nextPriority = PRIORITIES[(PRIORITIES.indexOf(task.priority) + 1) % PRIORITIES.length];
+                const nextCategory = CATEGORIES[(CATEGORIES.indexOf(task.category) + 1) % CATEGORIES.length];
+                return (
+                  <li key={row.id} className="flex flex-col gap-1 px-2.5 py-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={row.checked}
+                        aria-label={`Include ${task.title || 'task'}`}
+                        onClick={() => updateRow(row.id, { checked: !row.checked })}
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border transition-colors ${
+                          row.checked
+                            ? 'border-accent bg-accent text-accent-fg'
+                            : 'border-border-strong bg-transparent hover:border-muted'
+                        }`}
+                      >
+                        {row.checked && <Check className="h-3 w-3" strokeWidth={2.5} />}
+                      </button>
+
+                      <input
+                        type="text"
+                        value={task.title}
+                        maxLength={150}
+                        onChange={e => updateRow(row.id, { taskPatch: { title: e.target.value } })}
+                        aria-label="Extracted task title"
+                        className={`min-w-0 flex-1 bg-transparent text-xs outline-none focus:text-fg ${
+                          row.checked ? 'text-fg' : 'text-subtle line-through'
+                        }`}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pl-6">
+                      <button
+                        type="button"
+                        onClick={() => updateRow(row.id, { taskPatch: { priority: nextPriority } })}
+                        aria-label={`Priority ${task.priority}, click to cycle`}
+                        className="inline-flex h-5 items-center gap-1 rounded-sm border border-border bg-surface px-1.5 text-[11px] capitalize text-muted hover:border-border-strong hover:text-fg"
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${PRIORITY_DOT[task.priority]}`} />
+                        {task.priority}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => updateRow(row.id, { taskPatch: { category: nextCategory } })}
+                        aria-label={`Collection ${task.category}, click to cycle`}
+                        className="inline-flex h-5 items-center rounded-sm border border-border bg-surface px-1.5 text-[11px] text-muted hover:border-border-strong hover:text-fg"
+                      >
+                        {task.category}
+                      </button>
+
+                      {task.dueDate && (
+                        <button
+                          type="button"
+                          onClick={() => updateRow(row.id, { taskPatch: { dueDate: undefined } })}
+                          aria-label={`Due ${formatDue(task.dueDate)}, click to clear`}
+                          className="inline-flex h-5 items-center gap-1 rounded-sm border border-border bg-surface px-1.5 font-mono text-[11px] text-muted hover:border-border-strong hover:text-fg"
+                        >
+                          {formatDue(task.dueDate)}
+                          <X className="h-2.5 w-2.5 text-subtle" strokeWidth={2} />
+                        </button>
+                      )}
+
+                      {task.estimatedTime && (
+                        <button
+                          type="button"
+                          onClick={() => updateRow(row.id, { taskPatch: { estimatedTime: undefined } })}
+                          aria-label={`Estimate ${task.estimatedTime}, click to clear`}
+                          className="inline-flex h-5 items-center gap-1 rounded-sm border border-border bg-surface px-1.5 font-mono text-[11px] text-muted hover:border-border-strong hover:text-fg"
+                        >
+                          {task.estimatedTime}
+                          <X className="h-2.5 w-2.5 text-subtle" strokeWidth={2} />
+                        </button>
+                      )}
+                    </div>
+
+                    {task.notes && (
+                      <p className="truncate pl-6 text-[11px] text-subtle">{task.notes}</p>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
 
@@ -265,13 +406,24 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
               {parsing ? 'Extracting…' : 'Extract'}
             </button>
 
+            {parsing && (
+              <button
+                type="button"
+                onClick={cancelExtract}
+                className="h-7 rounded-md border border-border px-2 text-xs text-muted transition-colors hover:bg-surface-hover hover:text-fg"
+              >
+                Cancel
+              </button>
+            )}
+
             {parsed && (
               <button
                 type="button"
                 onClick={addParsed}
-                className="h-7 rounded-md bg-accent px-2.5 text-xs font-medium text-accent-fg transition-colors hover:bg-accent-hover"
+                disabled={selectedRows.length === 0}
+                className="h-7 rounded-md bg-accent px-2.5 text-xs font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
               >
-                Add {parsed.length} {parsed.length === 1 ? 'task' : 'tasks'}
+                Add {selectedRows.length} {selectedRows.length === 1 ? 'task' : 'tasks'}
               </button>
             )}
 

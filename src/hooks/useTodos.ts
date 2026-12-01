@@ -57,6 +57,7 @@ export interface NewTodo {
   priority: Priority;
   dueDate?: string;
   estimatedTime?: string;
+  notes?: string;
 }
 
 export function useTodos() {
@@ -152,6 +153,7 @@ export function useTodos() {
       category: input.category,
       dueDate: input.dueDate || undefined,
       estimatedTime: input.estimatedTime || undefined,
+      notes: input.notes || undefined,
       createdAt: Date.now(),
     };
     setTodos(prev => [todo, ...prev]);
@@ -170,6 +172,7 @@ export function useTodos() {
           category: t.category,
           dueDate: t.dueDate || undefined,
           estimatedTime: t.estimatedTime || undefined,
+          notes: t.notes || undefined,
           createdAt: now - i,
         }));
       if (created.length) setTodos(prev => [...created, ...prev]);
