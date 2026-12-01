@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, Clock } from 'lucide-react';
 import { ESTIMATES } from '../../lib/tasks';
 import { cn } from '../../lib/utils';
+import { usePopover } from './usePopover';
 
 interface EstimateComboboxProps {
   value?: string;
@@ -16,49 +17,30 @@ export function EstimateCombobox({
   ariaLabel = 'Estimate',
   className,
 }: EstimateComboboxProps) {
-  const [open, setOpen] = useState(false);
+  const { open, pos, triggerRef, menuRef, openMenu, closeMenu } = usePopover({
+    menuWidth: 184,
+    menuHeight: 260,
+  });
   const [draft, setDraft] = useState(value ?? '');
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
-
   const options = ['', ...ESTIMATES];
 
-  function openMenu() {
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (rect) {
-      setPos({
-        top: Math.min(window.innerHeight - 260, rect.bottom + 4),
-        left: Math.min(window.innerWidth - 184, Math.max(8, rect.left)),
-      });
-    }
+  function handleOpen() {
     setDraft(value ?? '');
     setActiveIndex(-1);
-    setOpen(true);
+    openMenu();
   }
 
   useEffect(() => {
-    if (!open) return;
-    inputRef.current?.focus();
-
-    function onDocPointer(e: PointerEvent) {
-      const target = e.target as Node;
-      if (!containerRef.current?.contains(target) && !triggerRef.current?.contains(target)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('pointerdown', onDocPointer);
-    return () => document.removeEventListener('pointerdown', onDocPointer);
+    if (open) inputRef.current?.focus();
   }, [open]);
 
   function commit(next: string) {
     const trimmed = next.trim().slice(0, 20);
     onChange(trimmed || undefined);
-    setOpen(false);
-    triggerRef.current?.focus();
+    closeMenu(true);
   }
 
   function onInputKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -82,11 +64,10 @@ export function EstimateCombobox({
       case 'Escape':
         e.preventDefault();
         e.stopPropagation();
-        setOpen(false);
-        triggerRef.current?.focus();
+        closeMenu(true);
         break;
       case 'Tab':
-        setOpen(false);
+        closeMenu();
         break;
     }
   }
@@ -100,11 +81,11 @@ export function EstimateCombobox({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        onClick={() => (open ? setOpen(false) : openMenu())}
+        onClick={() => (open ? closeMenu() : handleOpen())}
         onKeyDown={e => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
-            openMenu();
+            handleOpen();
           }
         }}
         className={cn(
@@ -113,13 +94,13 @@ export function EstimateCombobox({
           className
         )}
       >
-        <Clock className="h-3 w-3 text-subtle" strokeWidth={1.75} />
+        <Clock className="h-3 w-3 text-muted" strokeWidth={1.75} />
         <span>{value || 'Estimate'}</span>
       </button>
 
       {open && (
         <div
-          ref={containerRef}
+          ref={menuRef}
           style={{ top: pos.top, left: pos.left }}
           className="fixed z-50 w-44 rounded-lg border border-border bg-surface p-1 shadow-[0_8px_24px_rgb(0_0_0/0.16)]"
         >

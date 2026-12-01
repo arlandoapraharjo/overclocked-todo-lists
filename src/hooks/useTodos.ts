@@ -1,25 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Category, Priority, Todo } from '../types/todo';
-import { uid } from '../lib/tasks';
-import { normalizeTodo } from '../lib/tasks';
+import { addDaysISO } from '../lib/date';
+import { normalizeTodo, uid } from '../lib/tasks';
 
 const STORAGE_KEY = 'oc.tasks.v2';
 const LEGACY_KEY = 'focusflow_todos_v1';
 
-const day = 86400000;
-// sv-SE formats as YYYY-MM-DD in local time.
-const iso = (days: number) => new Date(Date.now() + days * day).toLocaleDateString('sv-SE');
+const DAY_MS = 86400000;
 
 function sampleTodos(): Todo[] {
   const now = Date.now();
   const base = { completed: false, createdAt: now };
   return [
-    { ...base, id: uid(), title: 'Review the quarterly design sprint notes', priority: 'high', category: 'Work', dueDate: iso(0), estimatedTime: '45m' },
-    { ...base, id: uid(), title: 'Call the dentist and move the appointment', priority: 'medium', category: 'Personal', dueDate: iso(0), estimatedTime: '15m' },
-    { ...base, id: uid(), title: 'Write the onboarding doc for the new API', priority: 'medium', category: 'Work', dueDate: iso(2), estimatedTime: '1h' },
+    { ...base, id: uid(), title: 'Review the quarterly design sprint notes', priority: 'high', category: 'Work', dueDate: addDaysISO(0), estimatedTime: '45m' },
+    { ...base, id: uid(), title: 'Call the dentist and move the appointment', priority: 'medium', category: 'Personal', dueDate: addDaysISO(0), estimatedTime: '15m' },
+    { ...base, id: uid(), title: 'Write the onboarding doc for the new API', priority: 'medium', category: 'Work', dueDate: addDaysISO(2), estimatedTime: '1h' },
     { ...base, id: uid(), title: 'Polish the pricing page spacing', priority: 'low', category: 'Design', estimatedTime: '30m' },
-    { ...base, id: uid(), title: 'Back up the laptop before the weekend', priority: 'low', category: 'General', dueDate: iso(3), estimatedTime: '15m' },
-    { ...base, id: uid(), title: 'Deploy the staging build', priority: 'high', category: 'Work', completed: true, completedAt: now - day, estimatedTime: '20m' },
+    { ...base, id: uid(), title: 'Back up the laptop before the weekend', priority: 'low', category: 'General', dueDate: addDaysISO(3), estimatedTime: '15m' },
+    { ...base, id: uid(), title: 'Deploy the staging build', priority: 'high', category: 'Work', completed: true, completedAt: now - DAY_MS, estimatedTime: '20m' },
   ];
 }
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatDue, isOverdue, todayISO } from './date';
+import { addDaysISO, formatDue, isOverdue, nextWeekdayISO, todayISO } from './date';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -31,5 +31,15 @@ describe('formatDue', () => {
     expect(formatDue('2026-06-16')).toBe('Tomorrow');
     expect(formatDue('2026-06-14')).toBe('Yesterday');
     expect(formatDue('2026-06-18')).toBe('Thu, Jun 18');
+  });
+});
+
+describe('addDaysISO and nextWeekdayISO', () => {
+  it('adds calendar days and resolves next weekdays', () => {
+    // 2026-06-15 is Monday
+    expect(addDaysISO(2)).toBe('2026-06-17');
+    expect(nextWeekdayISO('fri')).toBe('2026-06-19');
+    expect(nextWeekdayISO('monday')).toBe('2026-06-22');
+    expect(nextWeekdayISO('notaday')).toBeUndefined();
   });
 });

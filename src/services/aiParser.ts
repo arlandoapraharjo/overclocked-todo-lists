@@ -1,5 +1,5 @@
 import type { Priority, Category } from '../types/todo';
-import { todayISO } from '../lib/date';
+import { addDaysISO, nextWeekdayISO, todayISO } from '../lib/date';
 import { DEFAULT_MODELS, getAISettings } from './aiSettings';
 
 export interface ParsedTask {
@@ -448,33 +448,6 @@ function sanitizeParsedTasks(items: unknown[]): ParsedTask[] {
   return tasks;
 }
 
-const WEEKDAYS: Record<string, number> = {
-  sunday: 0,
-  sun: 0,
-  monday: 1,
-  mon: 1,
-  tuesday: 2,
-  tue: 2,
-  tues: 2,
-  wednesday: 3,
-  wed: 3,
-  thursday: 4,
-  thu: 4,
-  thur: 4,
-  thurs: 4,
-  friday: 5,
-  fri: 5,
-  saturday: 6,
-  sat: 6,
-};
-
-function addDaysISO(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 function extractLocalDueDate(lower: string): string | undefined {
   if (/\b(?:today|hari\s+ini)\b/i.test(lower)) return addDaysISO(0);
   if (/\b(?:tomorrow|besok)\b/i.test(lower)) return addDaysISO(1);
@@ -483,16 +456,7 @@ function extractLocalDueDate(lower: string): string | undefined {
   const weekdayMatch = lower.match(
     /\b(?:next\s+)?(sunday|sun|monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat)\b/i
   );
-  if (weekdayMatch) {
-    const targetDay = WEEKDAYS[weekdayMatch[1].toLowerCase()];
-    if (targetDay !== undefined) {
-      const currentDay = new Date().getDay();
-      const diff = (targetDay - currentDay + 7) % 7 || 7;
-      return addDaysISO(diff);
-    }
-  }
-
-  return undefined;
+  return weekdayMatch ? nextWeekdayISO(weekdayMatch[1]) : undefined;
 }
 
 // 4. Smart Local Rule-based NLP Extractor (Instant, Zero Key Required)

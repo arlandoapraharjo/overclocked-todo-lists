@@ -1,4 +1,5 @@
 import type { Category, Priority } from '../types/todo';
+import { addDaysISO, nextWeekdayISO } from './date';
 import { CATEGORIES } from './tasks';
 
 export interface QuickAddToken {
@@ -17,45 +18,12 @@ export interface QuickAddResult {
   tokens: QuickAddToken[];
 }
 
-const WEEKDAYS: Record<string, number> = {
-  sunday: 0,
-  sun: 0,
-  monday: 1,
-  mon: 1,
-  tuesday: 2,
-  tue: 2,
-  tues: 2,
-  wednesday: 3,
-  wed: 3,
-  thursday: 4,
-  thu: 4,
-  thur: 4,
-  thurs: 4,
-  friday: 5,
-  fri: 5,
-  saturday: 6,
-  sat: 6,
-};
-
-function offsetISO(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 function resolveDateToken(word: string): string | undefined {
   const lower = word.toLowerCase();
-  if (lower === 'today') return offsetISO(0);
-  if (lower === 'tomorrow' || lower === 'besok') return offsetISO(1);
-  if (lower === 'lusa') return offsetISO(2);
-  const target = WEEKDAYS[lower];
-  if (target !== undefined) {
-    const current = new Date().getDay();
-    const diff = (target - current + 7) % 7 || 7;
-    return offsetISO(diff);
-  }
-  return undefined;
+  if (lower === 'today') return addDaysISO(0);
+  if (lower === 'tomorrow' || lower === 'besok') return addDaysISO(1);
+  if (lower === 'lusa') return addDaysISO(2);
+  return nextWeekdayISO(lower);
 }
 
 /**

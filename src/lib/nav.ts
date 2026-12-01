@@ -1,6 +1,6 @@
 import type { Category, Priority, Todo, View } from '../types/todo';
 import { CATEGORIES } from './tasks';
-import { todayISO } from './date';
+import { addDaysISO, todayISO } from './date';
 
 export type SortMode = 'manual' | 'dueDate' | 'priority' | 'created';
 
@@ -94,17 +94,10 @@ export function sortTodos(todos: Todo[], sort: SortMode): Todo[] {
   });
 }
 
-function offsetISO(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 export function groupByDueDate(todos: Todo[]): DueGroup[] {
   const today = todayISO();
-  const tomorrow = offsetISO(1);
-  const weekEnd = offsetISO(7);
+  const tomorrow = addDaysISO(1);
+  const weekEnd = addDaysISO(7);
 
   const buckets: Record<string, Todo[]> = {
     overdue: [],

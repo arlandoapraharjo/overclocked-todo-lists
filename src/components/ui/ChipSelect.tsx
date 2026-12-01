@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { usePopover } from './usePopover';
 
 export interface ChipOption<T extends string> {
   value: T;
@@ -25,57 +26,38 @@ export function ChipSelect<T extends string>({
   icon,
   className,
 }: ChipSelectProps<T>) {
-  const [open, setOpen] = useState(false);
+  const { open, pos, triggerRef, menuRef, openMenu, closeMenu } = usePopover({
+    menuWidth: 176,
+    menuHeight: 200,
+  });
   const [activeIndex, setActiveIndex] = useState(() =>
     Math.max(
       0,
       options.findIndex(o => o.value === value)
     )
   );
-  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const listId = useId();
-
   const current = options.find(o => o.value === value) ?? options[0];
 
-  function openMenu() {
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (rect) {
-      setPos({
-        top: Math.min(window.innerHeight - 200, rect.bottom + 4),
-        left: Math.min(window.innerWidth - 176, Math.max(8, rect.left)),
-      });
-    }
+  function handleOpen() {
     setActiveIndex(
       Math.max(
         0,
         options.findIndex(o => o.value === value)
       )
     );
-    setOpen(true);
+    openMenu();
   }
 
   useEffect(() => {
-    if (!open) return;
-    menuRef.current?.focus();
-
-    function onDocPointer(e: PointerEvent) {
-      const target = e.target as Node;
-      if (!menuRef.current?.contains(target) && !triggerRef.current?.contains(target)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('pointerdown', onDocPointer);
-    return () => document.removeEventListener('pointerdown', onDocPointer);
-  }, [open]);
+    if (open) menuRef.current?.focus();
+  }, [open, menuRef]);
 
   function selectIndex(idx: number) {
     const opt = options[idx];
     if (!opt) return;
     onChange(opt.value);
-    setOpen(false);
-    triggerRef.current?.focus();
+    closeMenu(true);
   }
 
   function onMenuKeyDown(e: KeyboardEvent<HTMLDivElement>) {
@@ -96,11 +78,10 @@ export function ChipSelect<T extends string>({
       case 'Escape':
         e.preventDefault();
         e.stopPropagation();
-        setOpen(false);
-        triggerRef.current?.focus();
+        closeMenu(true);
         break;
       case 'Tab':
-        setOpen(false);
+        closeMenu();
         break;
     }
   }
@@ -114,11 +95,11 @@ export function ChipSelect<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        onClick={() => (open ? setOpen(false) : openMenu())}
+        onClick={() => (open ? closeMenu() : handleOpen())}
         onKeyDown={e => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
-            openMenu();
+            handleOpen();
           }
         }}
         className={cn(
@@ -129,7 +110,7 @@ export function ChipSelect<T extends string>({
         {icon}
         {current?.dotClass && <span className={cn('h-1.5 w-1.5 rounded-full', current.dotClass)} />}
         <span>{current?.label}</span>
-        <ChevronDown className="h-3 w-3 text-subtle" strokeWidth={1.75} />
+        <ChevronDown className="h-3 w-3 text-muted" strokeWidth={1.75} />
       </button>
 
       {open && (
