@@ -124,8 +124,10 @@ export default function App() {
         setPaletteOpen(v => !v);
         return;
       }
-      const target = e.target as HTMLElement;
-      const typing = !!target.closest('input, textarea, select, [contenteditable="true"]');
+      const target = e.target;
+      const typing =
+        target instanceof Element &&
+        !!target.closest('input, textarea, select, [contenteditable="true"]');
 
       if (document.querySelector('dialog[open]')) return;
 

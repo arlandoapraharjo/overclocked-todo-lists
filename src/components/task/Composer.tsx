@@ -345,8 +345,8 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
                         maxLength={150}
                         onChange={e => updateRow(row.id, { taskPatch: { title: e.target.value } })}
                         aria-label="Extracted task title"
-                        className={`min-w-0 flex-1 bg-transparent text-xs outline-none focus:text-fg ${
-                          row.checked ? 'text-fg' : 'text-subtle line-through'
+                        className={`min-w-0 flex-1 rounded bg-transparent px-1 text-xs focus:text-fg ${
+                          row.checked ? 'text-fg' : 'text-muted line-through'
                         }`}
                       />
                     </div>
@@ -356,7 +356,7 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
                         type="button"
                         onClick={() => updateRow(row.id, { taskPatch: { priority: nextPriority } })}
                         aria-label={`Priority ${task.priority}, click to cycle`}
-                        className="inline-flex h-5 items-center gap-1 rounded-sm border border-border bg-surface px-1.5 text-[11px] capitalize text-muted hover:border-border-strong hover:text-fg"
+                        className="inline-flex h-6 items-center gap-1.5 rounded-md border border-border bg-surface px-2 text-xs capitalize text-muted hover:border-border-strong hover:text-fg"
                       >
                         <span className={`h-1.5 w-1.5 rounded-full ${PRIORITY_DOT[task.priority]}`} />
                         {task.priority}
@@ -366,7 +366,7 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
                         type="button"
                         onClick={() => updateRow(row.id, { taskPatch: { category: nextCategory } })}
                         aria-label={`Collection ${task.category}, click to cycle`}
-                        className="inline-flex h-5 items-center rounded-sm border border-border bg-surface px-1.5 text-[11px] text-muted hover:border-border-strong hover:text-fg"
+                        className="inline-flex h-6 items-center rounded-md border border-border bg-surface px-2 text-xs text-muted hover:border-border-strong hover:text-fg"
                       >
                         {task.category}
                       </button>
@@ -376,10 +376,10 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
                           type="button"
                           onClick={() => updateRow(row.id, { taskPatch: { dueDate: undefined } })}
                           aria-label={`Due ${formatDue(task.dueDate)}, click to clear`}
-                          className="inline-flex h-5 items-center gap-1 rounded-sm border border-border bg-surface px-1.5 font-mono text-[11px] text-muted hover:border-border-strong hover:text-fg"
+                          className="inline-flex h-6 items-center gap-1 rounded-md border border-border bg-surface px-2 font-mono text-xs text-muted hover:border-border-strong hover:text-fg"
                         >
                           {formatDue(task.dueDate)}
-                          <X className="h-2.5 w-2.5 text-subtle" strokeWidth={2} />
+                          <X className="h-3 w-3 text-subtle" strokeWidth={2} />
                         </button>
                       )}
 
@@ -388,16 +388,16 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
                           type="button"
                           onClick={() => updateRow(row.id, { taskPatch: { estimatedTime: undefined } })}
                           aria-label={`Estimate ${task.estimatedTime}, click to clear`}
-                          className="inline-flex h-5 items-center gap-1 rounded-sm border border-border bg-surface px-1.5 font-mono text-[11px] text-muted hover:border-border-strong hover:text-fg"
+                          className="inline-flex h-6 items-center gap-1 rounded-md border border-border bg-surface px-2 font-mono text-xs text-muted hover:border-border-strong hover:text-fg"
                         >
                           {task.estimatedTime}
-                          <X className="h-2.5 w-2.5 text-subtle" strokeWidth={2} />
+                          <X className="h-3 w-3 text-subtle" strokeWidth={2} />
                         </button>
                       )}
                     </div>
 
                     {task.notes && (
-                      <p className="truncate pl-6 text-[11px] text-subtle">{task.notes}</p>
+                      <p className="truncate pl-6 text-xs text-muted">{task.notes}</p>
                     )}
                   </li>
                 );

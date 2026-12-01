@@ -84,7 +84,7 @@ describe('SettingsDialog', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'light' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
     expect(onToggleTheme).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: /export json/i }));

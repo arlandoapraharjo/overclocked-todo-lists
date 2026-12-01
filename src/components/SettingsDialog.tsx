@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { Check, Download, Eye, EyeOff, MoonStar, SunMedium, Upload, X } from 'lucide-react';
 import { Dialog } from './ui/Dialog';
 import {
@@ -53,6 +53,7 @@ export function SettingsDialog({
 }: SettingsDialogProps) {
   const [tab, setTab] = useState<SettingsTab>('workspace');
   const [ai, setAi] = useState<AISettings>(getAISettings);
+  const [savedAi, setSavedAi] = useState<AISettings>(() => ai);
   const [showKey, setShowKey] = useState(false);
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -71,10 +72,19 @@ export function SettingsDialog({
 
   const providerInfo = PROVIDERS.find(p => p.id === ai.provider) ?? PROVIDERS[0];
   const hasKey = ai.apiKey.trim().length > 0;
-  const sizeKb = Math.max(1, Math.round(new Blob([JSON.stringify(todos)]).size / 1024));
+  const isDirty =
+    ai.provider !== savedAi.provider ||
+    ai.apiKey !== savedAi.apiKey ||
+    ai.model !== savedAi.model ||
+    ai.storageMode !== savedAi.storageMode;
+  const sizeKb = useMemo(
+    () => Math.max(1, Math.round(new Blob([JSON.stringify(todos)]).size / 1024)),
+    [todos]
+  );
 
   function saveAI() {
     saveAISettings(ai);
+    setSavedAi(ai);
     setSaved(true);
     window.clearTimeout(savedTimer.current);
     savedTimer.current = window.setTimeout(() => setSaved(false), 2000);
@@ -82,7 +92,9 @@ export function SettingsDialog({
 
   function handleClearKey() {
     clearAllAISettings();
-    setAi(prev => ({ ...prev, apiKey: '' }));
+    const next = { ...ai, apiKey: '' };
+    setAi(next);
+    setSavedAi(next);
     setSaved(false);
   }
 
@@ -178,7 +190,7 @@ export function SettingsDialog({
             aria-labelledby={`${baseId}-tab-workspace`}
             className="space-y-4"
           >
-            <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-panel/60 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-panel px-3 py-2.5">
               <div>
                 <p className="text-xs font-medium text-fg">Theme</p>
                 <p className="text-xs text-muted">Choose light or dark workspace surface.</p>
@@ -191,7 +203,7 @@ export function SettingsDialog({
                     aria-pressed={theme === mode}
                     onClick={() => theme !== mode && onToggleTheme()}
                     className={cn(
-                      'inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium capitalize transition-colors',
+                      'inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium transition-colors',
                       theme === mode
                         ? 'bg-accent text-accent-fg'
                         : 'text-muted hover:text-fg'
@@ -202,13 +214,13 @@ export function SettingsDialog({
                     ) : (
                       <MoonStar className="h-3.5 w-3.5" strokeWidth={1.75} />
                     )}
-                    {mode}
+                    {mode === 'light' ? 'Light' : 'Dark'}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="space-y-2 rounded-lg border border-border bg-panel/60 px-3 py-2.5">
+            <div className="space-y-2 rounded-lg border border-border bg-panel px-3 py-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-medium text-fg">Backup & storage</p>
@@ -442,7 +454,7 @@ export function SettingsDialog({
                 </button>
               )}
               <span className="ml-auto text-xs text-muted">
-                Sent directly from your browser.
+                {isDirty ? 'Unsaved changes' : 'Sent directly from your browser.'}
               </span>
             </div>
           </div>

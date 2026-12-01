@@ -102,8 +102,9 @@ export function TaskRow({
           }
         }}
         className={cn(
-          'row-in relative flex min-h-11 items-center gap-2 rounded-md px-2 pr-1.5 transition-colors sm:min-h-10 sm:gap-2.5',
-          selected ? 'bg-surface-hover' : 'bg-bg hover:bg-surface-hover'
+          'row-in relative flex items-center gap-2 rounded-md px-2 pr-1.5 transition-colors sm:gap-2.5',
+          isTouch ? 'min-h-11' : 'min-h-10',
+          selected ? 'bg-surface-hover' : cn('hover:bg-surface-hover', isTouch && 'bg-bg')
         )}
       >
         {selected && (
@@ -122,7 +123,12 @@ export function TaskRow({
             onPointerMove={handleGripPointerMove}
             onPointerUp={clearLongPress}
             onPointerCancel={clearLongPress}
-            className="-ml-1.5 flex h-11 w-7 cursor-grab touch-none items-center justify-center text-subtle opacity-60 transition-opacity hover:text-fg active:cursor-grabbing group-hover:opacity-100 group-focus-within:opacity-100 sm:-ml-1 sm:h-7 sm:w-4 sm:opacity-0"
+            className={cn(
+              '-ml-1 flex cursor-grab touch-none items-center justify-center text-subtle transition-opacity hover:text-fg active:cursor-grabbing',
+              isTouch
+                ? 'h-11 w-7 opacity-75'
+                : 'h-7 w-4 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+            )}
           >
             <GripVertical className="h-3.5 w-3.5" strokeWidth={1.75} />
           </div>
@@ -135,7 +141,10 @@ export function TaskRow({
             e.stopPropagation();
             onToggle();
           }}
-          className="-mx-1.5 flex h-11 w-11 shrink-0 items-center justify-center sm:-m-1 sm:h-6 sm:w-6"
+          className={cn(
+            'flex shrink-0 items-center justify-center',
+            isTouch ? '-mx-1.5 h-11 w-11' : '-m-1 h-6 w-6'
+          )}
         >
           <motion.span
             initial={false}
@@ -237,8 +246,11 @@ export function TaskRow({
             onDelete();
           }}
           className={cn(
-            'flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-subtle opacity-100 transition-[opacity,transform,background-color,color] duration-150 hover:scale-110 hover:bg-surface hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 sm:h-7 sm:w-7 sm:opacity-0',
-            selected && 'sm:opacity-100'
+            'flex shrink-0 items-center justify-center rounded-md text-subtle transition-[opacity,background-color,color] duration-150 hover:bg-surface hover:text-danger focus-visible:opacity-100',
+            isTouch
+              ? 'h-11 w-11 opacity-100'
+              : 'h-7 w-7 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+            selected && 'opacity-100'
           )}
         >
           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -279,7 +291,6 @@ export function TaskRow({
       dragListener={false}
       dragControls={dragControls}
       layout="position"
-      whileHover={{ y: -1 }}
       whileDrag={{ zIndex: 30, boxShadow: '0 12px 32px rgb(0 0 0 / 0.24)' }}
       className="group relative overflow-hidden rounded-md"
     >

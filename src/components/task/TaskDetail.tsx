@@ -109,14 +109,14 @@ export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProp
         <button
           type="button"
           onClick={onDelete}
-          className="text-xs text-danger transition-colors hover:underline"
+          className="h-7 rounded-md border border-danger/30 px-2 text-xs font-medium text-danger transition-colors hover:bg-danger/10"
         >
           Delete task
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="h-7 rounded-md px-2 text-xs text-muted transition-colors hover:bg-surface-hover hover:text-fg"
+          className="h-7 rounded-md border border-border px-2.5 text-xs text-muted transition-colors hover:bg-surface-hover hover:text-fg"
         >
           Done
         </button>

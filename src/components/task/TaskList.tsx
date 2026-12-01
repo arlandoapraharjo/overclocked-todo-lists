@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { CheckCircle2, ListTodo } from 'lucide-react';
 import { Reorder } from 'motion/react';
 import type { Todo, View } from '../../types/todo';
@@ -43,26 +43,47 @@ export function TaskList({
   onClearSearch,
 }: TaskListProps) {
   const reorderable = sort === 'manual';
+  const shouldGroup =
+    todos.length > 0 && !query.trim() && (view === 'today' || view === 'upcoming' || view === 'all');
+  const groups = useMemo(() => (shouldGroup ? groupByDueDate(todos) : null), [shouldGroup, todos]);
+  const orderedTodos = useMemo(() => (groups ? groups.flatMap(g => g.todos) : todos), [groups, todos]);
+
+  const applyGroupReorder = useCallback(
+    (items: Todo[], nextGroup: Todo[]) => {
+      if (items.length === todos.length) {
+        onReorder(nextGroup);
+        return;
+      }
+      const groupIds = new Set(items.map(t => t.id));
+      let cursor = 0;
+      onReorder(todos.map(t => (groupIds.has(t.id) ? nextGroup[cursor++] : t)));
+    },
+    [todos, onReorder]
+  );
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (document.querySelector('dialog[open]')) return;
-      const target = e.target as HTMLElement;
-      const typing = target.closest('input, textarea, select, [contenteditable="true"]');
+      const target = e.target;
+      const typing =
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable="true"]');
       if (typing) return;
 
-      const index = todos.findIndex(t => t.id === selectedId);
-      const current = todos[index];
+      const index = orderedTodos.findIndex(t => t.id === selectedId);
+      const current = orderedTodos[index];
 
       if (e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         if (!reorderable || !current) return;
         const delta = e.key === 'ArrowUp' ? -1 : 1;
-        const targetIndex = index + delta;
-        if (targetIndex < 0 || targetIndex >= todos.length) return;
+        const activeGroup = groups?.find(g => g.todos.some(t => t.id === current.id))?.todos ?? todos;
+        const gIndex = activeGroup.findIndex(t => t.id === current.id);
+        const targetIndex = gIndex + delta;
+        if (targetIndex < 0 || targetIndex >= activeGroup.length) return;
         e.preventDefault();
-        const next = [...todos];
-        [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
-        onReorder(next);
+        const nextGroup = [...activeGroup];
+        [nextGroup[gIndex], nextGroup[targetIndex]] = [nextGroup[targetIndex], nextGroup[gIndex]];
+        applyGroupReorder(activeGroup, nextGroup);
         requestAnimationFrame(() => {
           document.getElementById(`task-${current.id}`)?.scrollIntoView({ block: 'nearest' });
         });
@@ -70,11 +91,11 @@ export function TaskList({
       }
 
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const interactive = target.closest('button, a');
+      const interactive = target instanceof Element && target.closest('button, a');
       if (interactive && (e.key === 'Enter' || e.key === ' ')) return;
 
       const move = (next: number) => {
-        const item = todos[Math.max(0, Math.min(todos.length - 1, next))];
+        const item = orderedTodos[Math.max(0, Math.min(orderedTodos.length - 1, next))];
         if (!item) return;
         onSelect(item.id);
         document.getElementById(`task-${item.id}`)?.scrollIntoView({ block: 'nearest' });
@@ -119,7 +140,7 @@ export function TaskList({
 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [todos, selectedId, openId, reorderable, onSelect, onOpen, onToggle, onDelete, onReorder]);
+  }, [todos, orderedTodos, groups, selectedId, openId, reorderable, applyGroupReorder, onSelect, onOpen, onToggle, onDelete]);
 
   if (todos.length === 0) {
     const empty = query
@@ -190,8 +211,6 @@ export function TaskList({
     );
   }
 
-  const shouldGroup = !query.trim() && (view === 'today' || view === 'upcoming' || view === 'all');
-
   function renderRow(todo: Todo) {
     return (
       <TaskRow
@@ -225,15 +244,7 @@ export function TaskList({
         aria-label={label}
         axis="y"
         values={items}
-        onReorder={nextGroup => {
-          if (items.length === todos.length) {
-            onReorder(nextGroup);
-            return;
-          }
-          const groupIds = new Set(items.map(t => t.id));
-          let cursor = 0;
-          onReorder(todos.map(t => (groupIds.has(t.id) ? nextGroup[cursor++] : t)));
-        }}
+        onReorder={nextGroup => applyGroupReorder(items, nextGroup)}
         className="space-y-0.5"
       >
         {items.map(renderRow)}
@@ -243,11 +254,11 @@ export function TaskList({
 
   return (
     <>
-      {shouldGroup ? (
+      {groups ? (
         <div className="space-y-4">
-          {groupByDueDate(todos).map(group => (
+          {groups.map(group => (
             <section key={group.key} aria-label={group.label}>
-              <h2 className="sticky top-0 z-10 bg-bg/95 py-1.5 text-[11px] font-medium text-subtle">
+              <h2 className="sticky top-0 z-10 bg-bg py-1.5 text-xs font-medium text-muted">
                 {group.label}
               </h2>
               {renderList(group.todos, group.label)}
@@ -258,7 +269,7 @@ export function TaskList({
         renderList(todos)
       )}
 
-      <p className="mt-6 hidden items-center gap-3 font-mono text-[11px] text-subtle sm:flex">
+      <p className="mt-6 hidden items-center gap-3 font-mono text-xs text-subtle sm:flex">
         <span>j k move</span>
         <span>x done</span>
         <span>↵ open</span>

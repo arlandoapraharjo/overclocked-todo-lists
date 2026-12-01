@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { motion } from 'motion/react';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -80,6 +80,8 @@ export function CommandPalette({
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -156,13 +158,22 @@ export function CommandPalette({
     item.run();
   }
 
+  function moveActive(nextIndex: number) {
+    setIndex(nextIndex);
+    requestAnimationFrame(() => {
+      listRef.current
+        ?.querySelector<HTMLElement>(`[data-palette-idx="${nextIndex}"]`)
+        ?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   function handleKeys(e: KeyboardEvent) {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setIndex(i => (items.length ? (i + 1) % items.length : 0));
+      if (items.length) moveActive((activeIndex + 1) % items.length);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setIndex(i => (items.length ? (i - 1 + items.length) % items.length : 0));
+      if (items.length) moveActive((activeIndex - 1 + items.length) % items.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       activate(items[activeIndex]);
@@ -178,10 +189,14 @@ export function CommandPalette({
       </h2>
 
       <div className="flex items-center gap-2.5 border-b border-border px-4">
-        <Search className="h-4 w-4 shrink-0 text-subtle" strokeWidth={1.75} />
+        <Search className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
         <input
           ref={inputRef}
           type="text"
+          role="combobox"
+          aria-expanded={true}
+          aria-controls={listId}
+          aria-activedescendant={activeIndex >= 0 ? `${listId}-opt-${activeIndex}` : undefined}
           value={query}
           onChange={e => {
             setQuery(e.target.value);
@@ -192,10 +207,16 @@ export function CommandPalette({
           aria-label="Search tasks or commands"
           className="h-11 flex-1 bg-transparent text-sm placeholder:text-subtle"
         />
-        <kbd className="text-[10px] font-mono text-subtle">esc</kbd>
+        <kbd className="font-mono text-xs text-muted">esc</kbd>
       </div>
 
-      <div className="max-h-[50vh] overflow-y-auto p-2">
+      <div
+        ref={listRef}
+        id={listId}
+        role="listbox"
+        aria-label="Commands and tasks"
+        className="max-h-[50vh] overflow-y-auto p-2"
+      >
         {items.length === 0 && (
           <p className="py-6 text-center text-xs text-muted">No matching commands or tasks.</p>
         )}
@@ -207,12 +228,16 @@ export function CommandPalette({
           return (
             <div key={item.id}>
               {showGroup && (
-                <p className="px-2 pb-1 pt-3 text-[11px] font-medium text-subtle first:pt-1">
+                <p className="px-2 pb-1 pt-3 text-xs font-medium text-muted first:pt-1">
                   {item.group}
                 </p>
               )}
               <button
+                id={`${listId}-opt-${i}`}
+                data-palette-idx={i}
                 type="button"
+                role="option"
+                aria-selected={i === activeIndex}
                 onMouseEnter={() => setIndex(i)}
                 onClick={() => activate(item)}
                 className={cn(
@@ -231,7 +256,7 @@ export function CommandPalette({
                 <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span className="flex-1 truncate">{item.label}</span>
                 {item.hint && (
-                  <span className="font-mono text-[11px] text-subtle">{item.hint}</span>
+                  <span className="font-mono text-xs text-muted">{item.hint}</span>
                 )}
               </button>
             </div>
@@ -239,7 +264,7 @@ export function CommandPalette({
         })}
       </div>
 
-      <div className="flex items-center justify-between border-t border-border px-4 py-2 text-[11px] font-mono text-subtle">
+      <div className="flex items-center justify-between border-t border-border px-4 py-2 font-mono text-xs text-muted">
         <span>↑↓ navigate · ↵ open</span>
         <span>esc close</span>
       </div>
