@@ -301,16 +301,18 @@ export function parseWithLocalHeuristics(text: string): ParsedTask[] {
   const sanitized = sanitizeRawInput(text);
   if (!sanitized) return [];
 
-  // Split by line breaks, semicolons, bullet points, or sentence boundaries
+  // Split on newlines, bullet markers, semicolons, and sentence boundaries.
+  // Hyphens inside words ("follow-up") and colons ("metadata: x") must survive.
   const rawSegments = sanitized
-    .split(/\n+|â€¢|-|\*|;|\.(?=\s+[A-Z])/)
+    .split(/\r?\n|;|[.!?](?=\s+[A-Z])/)
+    .flatMap(line => line.split(/(?:^|\s)(?:[-*\u2022]|\d+[.)])\s+/))
     .map(s => s.trim())
     .filter(s => s.length > 3);
 
   const tasks: ParsedTask[] = [];
 
   for (const segment of rawSegments) {
-    let clean = segment.replace(/^[-*â€¢\d.)\s]+/, '').trim();
+    let clean = segment.replace(/^[-*\u2022\d.)\s]+/, '').trim();
     if (!clean) continue;
 
     // Detect time markers (e.g. 15m, 30 min, 1 hour, 2h)
