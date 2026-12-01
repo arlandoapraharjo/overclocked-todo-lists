@@ -28,11 +28,18 @@ export function maskSensitiveInfo(rawMessage: string, activeKey?: string): strin
   // Generic pattern redaction for common API key formats (Gemini, OpenAI, Anthropic, generic Bearer)
   cleaned = cleaned
     .replace(/AIza[0-9A-Za-z-_]{35}/g, '[REDACTED_GEMINI_KEY]')
-    .replace(/sk-[a-zA-Z0-9_\-]{20,}/g, '[REDACTED_OPENAI_KEY]')
-    .replace(/sk-ant-[a-zA-Z0-9_\-]{20,}/g, '[REDACTED_CLAUDE_KEY]')
-    .replace(/key=[a-zA-Z0-9_\-]+/gi, 'key=[REDACTED]')
-    .replace(/Bearer\s+[a-zA-Z0-9_\-.]+/gi, 'Bearer [REDACTED]');
+    .replace(/sk-[a-zA-Z0-9_-]{20,}/g, '[REDACTED_OPENAI_KEY]')
+    .replace(/sk-ant-[a-zA-Z0-9_-]{20,}/g, '[REDACTED_CLAUDE_KEY]')
+    .replace(/key=[a-zA-Z0-9_-]+/gi, 'key=[REDACTED]')
+    .replace(/Bearer\s+[a-zA-Z0-9_.-]+/gi, 'Bearer [REDACTED]');
   return cleaned;
+}
+
+// Keep tab/newline/carriage return; drop other C0 controls, DEL, and bidi overrides.
+const CONTROL_AND_BIDI = /(?![\t\n\r])\p{Cc}|[\u202A-\u202E\u2066-\u2069]/gu;
+
+function stripUnsafeChars(text: string): string {
+  return text.replace(CONTROL_AND_BIDI, '');
 }
 
 /**
@@ -41,14 +48,7 @@ export function maskSensitiveInfo(rawMessage: string, activeKey?: string): strin
  */
 export function sanitizeRawInput(rawText: string): string {
   if (!rawText) return '';
-  return rawText
-    // Cap maximum length to prevent Denial of Wallet / Token Exhaustion attacks
-    .slice(0, MAX_INPUT_LENGTH)
-    // Strip null bytes and non-printable control characters (preserving standard whitespace: newline, carriage return, tab)
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
-    // Strip Unicode bidirectional override characters (prevents visual spoofing)
-    .replace(/[\u202A-\u202E\u2066-\u2069]/g, '')
-    .trim();
+  return stripUnsafeChars(rawText.slice(0, MAX_INPUT_LENGTH)).trim();
 }
 
 /**
@@ -56,9 +56,7 @@ export function sanitizeRawInput(rawText: string): string {
  * stripped; HTML tags are stripped only for AI output (React escapes everything else).
  */
 function sanitizeString(str: string, stripTags = false): string {
-  let out = str
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
-    .replace(/[\u202A-\u202E\u2066-\u2069]/g, '');
+  let out = stripUnsafeChars(str);
   if (stripTags) out = out.replace(/<[^>]*>/g, '');
   return out.trim();
 }

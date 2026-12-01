@@ -52,15 +52,6 @@ export function SettingsDialog({
   const fileRef = useRef<HTMLInputElement>(null);
   const savedTimer = useRef<number | undefined>(undefined);
 
-  useEffect(() => {
-    if (!open) return;
-    setAi(getAISettings());
-    setSaved(false);
-    setNotice(null);
-    setError(null);
-    setConfirmClear(false);
-  }, [open]);
-
   useEffect(() => () => window.clearTimeout(savedTimer.current), []);
 
   const providerInfo = PROVIDERS.find(p => p.id === ai.provider) ?? PROVIDERS[0];

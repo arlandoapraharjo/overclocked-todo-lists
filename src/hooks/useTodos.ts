@@ -65,8 +65,11 @@ export function useTodos() {
   const [undoState, setUndoState] = useState<{ label: string; at: number } | null>(null);
 
   const todosRef = useRef(todos);
-  todosRef.current = todos;
   const undoRef = useRef<UndoEntry | null>(null);
+
+  useEffect(() => {
+    todosRef.current = todos;
+  }, [todos]);
 
   const writeTodos = useCallback((list: Todo[]) => {
     try {

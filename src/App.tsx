@@ -49,6 +49,9 @@ export default function App() {
 
   const visible = useMemo(() => viewTodos(todos, view, query), [todos, view, query]);
   const counts = useMemo(() => countViews(todos), [todos]);
+  const visibleIds = useMemo(() => new Set(visible.map(t => t.id)), [visible]);
+  const activeSelectedId = selectedId && visibleIds.has(selectedId) ? selectedId : null;
+  const activeOpenId = openId && visibleIds.has(openId) ? openId : null;
   const percent =
     view === 'completed' || todos.length === 0
       ? null
@@ -75,13 +78,6 @@ export default function App() {
   useEffect(() => {
     document.title = `${viewTitle(view)} — Overclocked`;
   }, [view]);
-
-  useEffect(() => {
-    if (selectedId && !visible.some(t => t.id === selectedId)) {
-      setSelectedId(null);
-      setOpenId(null);
-    }
-  }, [visible, selectedId]);
 
   useEffect(() => {
     if (!canUndo) return;
@@ -202,8 +198,8 @@ export default function App() {
                 todos={visible}
                 view={view}
                 query={query}
-                selectedId={selectedId}
-                openId={openId}
+                selectedId={activeSelectedId}
+                openId={activeOpenId}
                 onSelect={setSelectedId}
                 onOpen={setOpenId}
                 onToggle={toggleTodo}
@@ -223,29 +219,33 @@ export default function App() {
         {canUndo && <Toast key={undoAt} message={undoLabel} actionLabel="Undo" onAction={undo} />}
       </AnimatePresence>
 
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        todos={todos}
-        theme={theme}
-        onNavigate={navigate}
-        onOpenTask={openTask}
-        onNewTask={focusComposer}
-        onToggleTheme={toggleTheme}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onExport={() => exportTodos(todos)}
-        onClearCompleted={clearCompleted}
-      />
+      {paletteOpen && (
+        <CommandPalette
+          open
+          onClose={() => setPaletteOpen(false)}
+          todos={todos}
+          theme={theme}
+          onNavigate={navigate}
+          onOpenTask={openTask}
+          onNewTask={focusComposer}
+          onToggleTheme={toggleTheme}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onExport={() => exportTodos(todos)}
+          onClearCompleted={clearCompleted}
+        />
+      )}
 
-      <SettingsDialog
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        todos={todos}
-        onImport={next => replaceTodos(next, 'Tasks imported')}
-        onClearAll={() => replaceTodos([], 'All tasks cleared')}
-      />
+      {settingsOpen && (
+        <SettingsDialog
+          open
+          onClose={() => setSettingsOpen(false)}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          todos={todos}
+          onImport={next => replaceTodos(next, 'Tasks imported')}
+          onClearAll={() => replaceTodos([], 'All tasks cleared')}
+        />
+      )}
       </div>
     </MotionConfig>
   );

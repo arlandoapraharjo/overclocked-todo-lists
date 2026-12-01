@@ -49,7 +49,6 @@ export function TaskRow({
       className="group relative rounded-md"
     >
       <div
-        onClick={onSelect}
         className={cn(
           'row-in relative flex min-h-10 items-center gap-2.5 rounded-md px-2 pr-1.5 transition-colors',
           selected ? 'bg-surface-hover' : 'hover:bg-surface-hover'

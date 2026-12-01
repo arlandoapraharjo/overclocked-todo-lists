@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 const { execSync } = require('child_process');
 
 const platformKey = `${process.platform}-${process.arch}`;

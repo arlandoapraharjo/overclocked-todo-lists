@@ -83,13 +83,9 @@ export function CommandPalette({
 
   useEffect(() => {
     if (!open) return;
-    setQuery('');
-    setIndex(0);
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
     return () => window.clearTimeout(timer);
   }, [open]);
-
-  useEffect(() => setIndex(0), [query]);
 
   const q = query.trim().toLowerCase();
 
@@ -181,16 +177,17 @@ export function CommandPalette({
         Command palette
       </h2>
 
-      <div
-        className="flex items-center gap-2.5 border-b border-border px-4"
-        onKeyDown={handleKeys}
-      >
+      <div className="flex items-center gap-2.5 border-b border-border px-4">
         <Search className="h-4 w-4 shrink-0 text-subtle" strokeWidth={1.75} />
         <input
           ref={inputRef}
           type="text"
           value={query}
-          onChange={e => setQuery(e.target.value)}
+          onChange={e => {
+            setQuery(e.target.value);
+            setIndex(0);
+          }}
+          onKeyDown={handleKeys}
           placeholder="Search tasks or run a command…"
           aria-label="Search tasks or commands"
           className="h-11 flex-1 bg-transparent text-sm placeholder:text-subtle"
@@ -198,7 +195,7 @@ export function CommandPalette({
         <kbd className="text-[10px] font-mono text-subtle">esc</kbd>
       </div>
 
-      <div className="max-h-[50vh] overflow-y-auto p-2" onKeyDown={handleKeys}>
+      <div className="max-h-[50vh] overflow-y-auto p-2">
         {items.length === 0 && (
           <p className="py-6 text-center text-xs text-muted">No matching commands or tasks.</p>
         )}
