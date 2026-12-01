@@ -171,6 +171,7 @@ export function SettingsDialog({
             type="text"
             value={ai.model}
             onChange={e => setAi(prev => ({ ...prev, model: e.target.value }))}
+            placeholder={DEFAULT_MODELS[ai.provider]}
             aria-label="Model identifier"
             className={cn(field, 'font-mono')}
           />

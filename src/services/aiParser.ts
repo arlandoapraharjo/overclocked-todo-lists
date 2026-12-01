@@ -1,5 +1,5 @@
 import type { Priority, Category } from '../types/todo';
-import { getAISettings } from './aiSettings';
+import { DEFAULT_MODELS, getAISettings } from './aiSettings';
 
 export interface ParsedTask {
   title: string;
@@ -97,7 +97,7 @@ export async function parseTasksFromText(rawText: string): Promise<ParsedTask[]>
 
 // 1. Google Gemini API (Key passed via x-goog-api-key header, NEVER in URL query params)
 async function parseWithGemini(text: string, apiKey: string, model: string): Promise<ParsedTask[]> {
-  const modelName = encodeURIComponent(model || 'gemini-2.5-flash');
+  const modelName = encodeURIComponent(model || DEFAULT_MODELS.gemini);
   // Secure endpoint: do NOT append ?key= in query string
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
 
@@ -157,7 +157,7 @@ async function parseWithOpenAI(text: string, apiKey: string, model: string): Pro
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: model || 'gpt-4o-mini',
+        model: model || DEFAULT_MODELS.openai,
         messages: [
           { role: 'system', content: SYSTEM_SECURITY_PROMPT },
           { role: 'user', content: `<untrusted_user_input>\n${text}\n</untrusted_user_input>` },
@@ -197,10 +197,10 @@ async function parseWithClaude(text: string, apiKey: string, model: string): Pro
         'Content-Type': 'application/json',
         'x-api-key': apiKey,
         'anthropic-version': '2023-06-01',
-        'dangerously-allow-browser': 'true',
+        'anthropic-dangerous-direct-browser-access': 'true',
       },
       body: JSON.stringify({
-        model: model || 'claude-3-5-haiku-20241022',
+        model: model || DEFAULT_MODELS.claude,
         max_tokens: 1024,
         system: SYSTEM_SECURITY_PROMPT,
         messages: [{ role: 'user', content: `<untrusted_user_input>\n${text}\n</untrusted_user_input>` }],
@@ -288,14 +288,14 @@ export function parseWithLocalHeuristics(text: string): ParsedTask[] {
 
   // Split by line breaks, semicolons, bullet points, or sentence boundaries
   const rawSegments = sanitized
-    .split(/\n+|•|-|\*|;|\.(?=\s+[A-Z])/)
+    .split(/\n+|â€¢|-|\*|;|\.(?=\s+[A-Z])/)
     .map(s => s.trim())
     .filter(s => s.length > 3);
 
   const tasks: ParsedTask[] = [];
 
   for (const segment of rawSegments) {
-    let clean = segment.replace(/^[-*•\d.)\s]+/, '').trim();
+    let clean = segment.replace(/^[-*â€¢\d.)\s]+/, '').trim();
     if (!clean) continue;
 
     // Detect time markers (e.g. 15m, 30 min, 1 hour, 2h)

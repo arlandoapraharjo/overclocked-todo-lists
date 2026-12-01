@@ -35,9 +35,9 @@ function deobfuscate(encoded: string): string {
 }
 
 export const DEFAULT_MODELS: Record<AIProvider, string> = {
-  gemini: 'gemini-2.5-flash',
-  openai: 'gpt-4o-mini',
-  claude: 'claude-3-5-haiku-20241022',
+  gemini: 'gemini-3.5-flash-lite',
+  openai: 'gpt-6-luna',
+  claude: 'claude-haiku-5-5',
 };
 
 export function getAISettings(): AISettings {
@@ -49,7 +49,7 @@ export function getAISettings(): AISettings {
       return {
         provider: parsed.provider || 'gemini',
         apiKey: deobfuscate(parsed.secKey || parsed.apiKey || ''),
-        model: parsed.model || DEFAULT_MODELS[parsed.provider as AIProvider] || 'gemini-2.5-flash',
+        model: parsed.model || DEFAULT_MODELS[parsed.provider as AIProvider] || DEFAULT_MODELS.gemini,
         storageMode: 'session',
       };
     }
@@ -65,7 +65,7 @@ export function getAISettings(): AISettings {
       return {
         provider: parsed.provider || 'gemini',
         apiKey: deobfuscate(parsed.secKey || parsed.apiKey || ''),
-        model: parsed.model || DEFAULT_MODELS[parsed.provider as AIProvider] || 'gemini-2.5-flash',
+        model: parsed.model || DEFAULT_MODELS[parsed.provider as AIProvider] || DEFAULT_MODELS.gemini,
         storageMode: 'local',
       };
     }
@@ -78,7 +78,7 @@ export function getAISettings(): AISettings {
       const migrated: AISettings = {
         provider: parsed.provider || 'gemini',
         apiKey: parsed.apiKey || '',
-        model: parsed.model || DEFAULT_MODELS[parsed.provider as AIProvider] || 'gemini-2.5-flash',
+        model: parsed.model || DEFAULT_MODELS[parsed.provider as AIProvider] || DEFAULT_MODELS.gemini,
         storageMode: 'local',
       };
       saveAISettings(migrated);
@@ -91,7 +91,7 @@ export function getAISettings(): AISettings {
   return {
     provider: 'gemini',
     apiKey: '',
-    model: 'gemini-2.5-flash',
+    model: DEFAULT_MODELS.gemini,
     storageMode: 'session',
   };
 }
