@@ -1,5 +1,5 @@
 {
-  "name": "compact-minimalist-todo",
+  "name": "overclocked-todo",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -14,7 +14,6 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
-    "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "lucide-react": "^0.475.0",
     "motion": "^12.4.7",
@@ -24,7 +23,6 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.9",
-    "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^22.13.4",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
@@ -34,15 +32,15 @@
     "vite": "^6.2.0"
   },
   "optionalDependencies": {
-    "@tailwindcss/oxide-win32-x64-msvc": "^4.0.0",
     "@tailwindcss/oxide-darwin-arm64": "^4.0.0",
     "@tailwindcss/oxide-darwin-x64": "^4.0.0",
-    "@tailwindcss/oxide-linux-x64-gnu": "^4.0.0",
     "@tailwindcss/oxide-linux-arm64-gnu": "^4.0.0",
-    "lightningcss-win32-x64-msvc": "^1.29.0",
+    "@tailwindcss/oxide-linux-x64-gnu": "^4.0.0",
+    "@tailwindcss/oxide-win32-x64-msvc": "^4.0.0",
     "lightningcss-darwin-arm64": "^1.29.0",
     "lightningcss-darwin-x64": "^1.29.0",
+    "lightningcss-linux-arm64-gnu": "^1.29.0",
     "lightningcss-linux-x64-gnu": "^1.29.0",
-    "lightningcss-linux-arm64-gnu": "^1.29.0"
+    "lightningcss-win32-x64-msvc": "^1.29.0"
   }
 }

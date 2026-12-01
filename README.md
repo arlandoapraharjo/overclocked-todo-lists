@@ -20,14 +20,14 @@ A quiet, local task workspace: one sidebar, one list, and a note attached to eve
   - Smart lists (Inbox, Today, Upcoming, All, Completed) plus collections, with live counts and an estimated-time remaining readout.
 - **AI Brain Dump Engine:**
   - Extracts discrete tasks, auto-assigns domains (`Work`, `Personal`, `Design`, `Urgent`, `General`), sets durations, and prioritizes by urgency from unstructured text or audio notes (wip).
-  - Supports direct client-side browser connections to Google Gemini, OpenAI, and Anthropic Claude, plus an offline heuristic fallback requiring zero API keys.
+  - Supports direct client-side browser connections to Google Gemini, OpenAI, and Anthropic Claude, plus an offline heuristic fallback requiring zero API keys. If a provider request fails, the app shows the status and falls back to the offline parser.
 - **Theme Transitions:**
   - Dark and light mode from one set of design tokens, applied before first paint so there is no flash.
 - **Command Palette (`⌘K` / `Ctrl+K`):**
   - Spotlight-style keyboard navigation for rapid task search, navigation, batch actions, and configuration.
 - **Client-Side Privacy First:**
   - Direct browser-to-provider API calls. No intermediary proxy or logging servers storing your tasks or keys.
-  - Flexible key persistence: keep keys in memory for the active session or save with XOR-masking locally with a one-click panic wipe.
+  - Flexible key persistence: keep keys in memory for the active session or save them locally with XOR obfuscation (not encryption) and a one-click panic wipe.
 
 ---
 
@@ -42,10 +42,10 @@ Designed with client-side zero-trust security and defense-in-depth:
   - Raw inputs are bounded inside `<untrusted_user_input>` XML tags with explicit defensive system prompts prohibiting role overrides or instruction hijacking.
   - Strict input limits: 4,000-character payload cap, control character stripping, and bidirectional Unicode override neutralization.
 - **Output Sanitization & Anti-XSS:**
-  - All parsed titles, estimated times, and categories are filtered against HTML injection and `javascript:` pseudo-protocols before entering state.
+  - AI-returned titles, estimated times, and categories have HTML tags stripped before entering state; control characters and bidi overrides are stripped on every path. React escapes all rendered text.
 - **Credential Storage Policies:**
   - **Session Only (Default):** Stores keys in memory / `sessionStorage`, auto-purged on tab close.
-  - **Remember on Device:** Stores keys with XOR-mask obfuscation in local storage to prevent plain-text discovery in storage inspection.
+  - **Remember on Device:** Stores keys XOR-obfuscated in local storage, which only prevents plain-text discovery during casual storage inspection. This is obfuscation, not encryption: anyone with access to the browser profile can recover the key.
   - **Instant Zeroing:** One-click panic button to immediately wipe all credentials across both storage tiers.
 - **Strict Content Security Policy (CSP):**
   - `connect-src` restricted to `self` and official AI provider endpoints (`generativelanguage.googleapis.com`, `api.openai.com`, `api.anthropic.com`).
@@ -82,6 +82,7 @@ Designed with client-side zero-trust security and defense-in-depth:
 │   ├── index.css                    # Tailwind v4 design tokens, dark/light themes
 │   └── main.tsx                     # React 19 entrypoint
 ├── .env.example                # Safe environment variable template
+├── LICENSE                     # MIT
 └── .gitignore                  # Production Git exclusions (.env, node_modules, dist)
 ```
 
