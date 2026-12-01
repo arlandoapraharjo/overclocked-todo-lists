@@ -1,0 +1,146 @@
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useTodos } from './useTodos';
+import type { Todo } from '../types/todo';
+
+const STORAGE_KEY = 'oc.tasks.v2';
+const LEGACY_KEY = 'focusflow_todos_v1';
+
+const todo = (id: string, overrides: Partial<Todo> = {}): Todo => ({
+  id,
+  title: `Task ${id}`,
+  completed: false,
+  priority: 'medium',
+  category: 'General',
+  createdAt: 1,
+  ...overrides,
+});
+
+const seed = (todos: Todo[], key = STORAGE_KEY) => {
+  localStorage.setItem(key, JSON.stringify(todos));
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('useTodos', () => {
+  it('adds a task at the top', () => {
+    seed([todo('a')]);
+    const { result } = renderHook(() => useTodos());
+
+    act(() => {
+      result.current.addTodo({ title: '  New task  ', category: 'Work', priority: 'high' });
+    });
+
+    expect(result.current.todos[0]).toMatchObject({
+      title: 'New task',
+      category: 'Work',
+      priority: 'high',
+      completed: false,
+    });
+  });
+
+  it('deletes a task and restores it at its previous index', () => {
+    seed([todo('a'), todo('b'), todo('c')]);
+    const { result } = renderHook(() => useTodos());
+
+    act(() => result.current.deleteTodo('b'));
+    expect(result.current.todos.map(t => t.id)).toEqual(['a', 'c']);
+    expect(result.current.canUndo).toBe(true);
+
+    act(() => result.current.undo());
+    expect(result.current.todos.map(t => t.id)).toEqual(['a', 'b', 'c']);
+    expect(result.current.canUndo).toBe(false);
+  });
+
+  it('clears completed tasks and restores the batch', () => {
+    seed([
+      todo('a', { completed: true }),
+      todo('b'),
+      todo('c', { completed: true }),
+    ]);
+    const { result } = renderHook(() => useTodos());
+
+    act(() => result.current.clearCompleted());
+    expect(result.current.todos.map(t => t.id)).toEqual(['b']);
+    expect(result.current.undoLabel).toBe('Completed tasks cleared');
+
+    act(() => result.current.undo());
+    expect(result.current.todos.map(t => t.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('reorders only the visible subset, keeping hidden tasks in place', () => {
+    seed([todo('a'), todo('b'), todo('c')]);
+    const { result } = renderHook(() => useTodos());
+
+    act(() => result.current.reorderTodos([todo('c'), todo('b')]));
+    expect(result.current.todos.map(t => t.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('loads legacy v1 data and writes it to v2', () => {
+    seed([todo('legacy', { title: 'Legacy task', priority: 'high', category: 'Work' })], LEGACY_KEY);
+    const { result } = renderHook(() => useTodos());
+
+    expect(result.current.todos[0].title).toBe('Legacy task');
+    expect(localStorage.getItem(LEGACY_KEY)).not.toBeNull();
+
+    act(() => vi.advanceTimersByTime(300));
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')[0].title).toBe('Legacy task');
+  });
+
+  it('treats an empty saved array as valid instead of resurrecting samples', () => {
+    seed([]);
+    const { result } = renderHook(() => useTodos());
+    expect(result.current.todos).toEqual([]);
+  });
+
+  it('flushes a pending write on pagehide', () => {
+    seed([]);
+    const { result } = renderHook(() => useTodos());
+
+    act(() => {
+      result.current.addTodo({ title: 'Unsaved task', category: 'General', priority: 'low' });
+    });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+    expect(saved[0].title).toBe('Unsaved task');
+  });
+
+  it('adopts changes written by another tab', () => {
+    seed([todo('a')]);
+    const { result } = renderHook(() => useTodos());
+
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: STORAGE_KEY,
+          newValue: JSON.stringify([todo('b', { title: 'From other tab' })]),
+        })
+      );
+    });
+
+    expect(result.current.todos.map(t => t.title)).toEqual(['From other tab']);
+  });
+
+  it('ignores malformed cross-tab writes', () => {
+    seed([todo('a')]);
+    const { result } = renderHook(() => useTodos());
+
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: STORAGE_KEY, newValue: '{not json' })
+      );
+    });
+
+    expect(result.current.todos.map(t => t.id)).toEqual(['a']);
+  });
+});
