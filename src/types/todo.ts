@@ -2,10 +2,17 @@ export type Priority = 'low' | 'medium' | 'high';
 
 export type Category = 'Work' | 'Personal' | 'Design' | 'Urgent' | 'General';
 
+export interface Subtask {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
 export interface Todo {
   id: string;
   title: string;
   notes?: string;
+  subtasks?: Subtask[];
   completed: boolean;
   priority: Priority;
   category: Category;

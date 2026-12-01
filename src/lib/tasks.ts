@@ -1,4 +1,4 @@
-import type { Category, Priority, Todo } from '../types/todo';
+import type { Category, Priority, Subtask, Todo } from '../types/todo';
 
 export const CATEGORIES: Category[] = ['Work', 'Personal', 'Design', 'Urgent', 'General'];
 export const ESTIMATES = ['5m', '15m', '30m', '45m', '1h', '2h', '1d'];
@@ -25,10 +25,28 @@ export function normalizeTodo(input: unknown): Todo | null {
       ? raw.dueDate
       : undefined;
 
+  const subtasks: Subtask[] | undefined = Array.isArray(raw.subtasks)
+    ? raw.subtasks
+        .slice(0, 50)
+        .map(item => {
+          if (!item || typeof item !== 'object') return null;
+          const s = item as Record<string, unknown>;
+          const st = typeof s.title === 'string' ? s.title.slice(0, 150).trim() : '';
+          if (!st) return null;
+          return {
+            id: typeof s.id === 'string' && s.id ? s.id : uid(),
+            title: st,
+            completed: s.completed === true,
+          };
+        })
+        .filter((s): s is Subtask => s !== null)
+    : undefined;
+
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : uid(),
     title,
     notes: typeof raw.notes === 'string' ? raw.notes.slice(0, 5000) : undefined,
+    subtasks: subtasks?.length ? subtasks : undefined,
     completed: raw.completed === true,
     priority,
     category,

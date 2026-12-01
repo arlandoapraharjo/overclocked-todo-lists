@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { motion, Reorder, useDragControls } from 'motion/react';
-import { GripVertical, Trash2 } from 'lucide-react';
+import { GripVertical, ListChecks, Trash2 } from 'lucide-react';
 import type { Priority, Todo } from '../../types/todo';
 import { cn } from '../../lib/utils';
 import { formatDue, isOverdue, todayISO } from '../../lib/date';
@@ -207,6 +207,15 @@ export function TaskRow({
         </button>
 
         <div className="flex shrink-0 items-center gap-2.5">
+          {todo.subtasks && todo.subtasks.length > 0 && (
+            <span
+              aria-label={`${todo.subtasks.filter(s => s.completed).length} of ${todo.subtasks.length} subtasks completed`}
+              className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-muted"
+            >
+              <ListChecks className="h-3 w-3 text-subtle" strokeWidth={1.75} />
+              {todo.subtasks.filter(s => s.completed).length}/{todo.subtasks.length}
+            </span>
+          )}
           {showCategory && (
             <span className="hidden text-[11px] text-subtle md:inline">{todo.category}</span>
           )}

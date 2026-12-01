@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2 } from 'lucide-react';
-import type { Category, Priority, Todo } from '../../types/todo';
-import { CATEGORIES } from '../../lib/tasks';
+import { Check, CheckCircle2, Plus, X } from 'lucide-react';
+import type { Category, Priority, Subtask, Todo } from '../../types/todo';
+import { CATEGORIES, uid } from '../../lib/tasks';
 import { ChipSelect, type ChipOption } from '../ui/ChipSelect';
 import { DatePicker } from '../ui/DatePicker';
 import { EstimateCombobox } from '../ui/EstimateCombobox';
@@ -23,7 +23,9 @@ const PRIORITY_OPTIONS: ChipOption<Priority>[] = [
 
 export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProps) {
   const [saved, setSaved] = useState(false);
+  const [subtaskDraft, setSubtaskDraft] = useState('');
   const timer = useRef<number | undefined>(undefined);
+  const subtasks = todo.subtasks ?? [];
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -31,6 +33,18 @@ export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProp
     setSaved(false);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setSaved(true), 800);
+  }
+
+  function updateSubtasks(next: Subtask[]) {
+    onChange({ subtasks: next.length ? next : undefined });
+    touch();
+  }
+
+  function addSubtask() {
+    const title = subtaskDraft.trim().slice(0, 150);
+    if (!title) return;
+    updateSubtasks([...subtasks, { id: uid(), title, completed: false }]);
+    setSubtaskDraft('');
   }
 
   return (
@@ -67,6 +81,90 @@ export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProp
         }}
         className="w-full resize-y rounded-md border border-border bg-bg p-2 font-reading text-[15px] leading-[26px] placeholder:text-subtle"
       />
+
+      <div className="space-y-1.5" aria-label="Subtasks">
+        {subtasks.length > 0 && (
+          <ul className="space-y-1">
+            {subtasks.map(sub => (
+              <li key={sub.id} className="group/sub flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-surface-hover">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={sub.completed}
+                  aria-label={`Toggle subtask ${sub.title}`}
+                  onClick={() =>
+                    updateSubtasks(
+                      subtasks.map(s => (s.id === sub.id ? { ...s, completed: !s.completed } : s))
+                    )
+                  }
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border transition-colors ${
+                    sub.completed
+                      ? 'border-accent bg-accent text-accent-fg'
+                      : 'border-border-strong bg-transparent hover:border-muted'
+                  }`}
+                >
+                  {sub.completed && <Check className="h-3 w-3" strokeWidth={2.5} />}
+                </button>
+                <input
+                  type="text"
+                  value={sub.title}
+                  maxLength={150}
+                  aria-label="Subtask title"
+                  onChange={e =>
+                    updateSubtasks(
+                      subtasks.map(s => (s.id === sub.id ? { ...s, title: e.target.value } : s))
+                    )
+                  }
+                  onBlur={() => {
+                    if (!sub.title.trim()) {
+                      updateSubtasks(subtasks.filter(s => s.id !== sub.id));
+                    }
+                  }}
+                  className={`min-w-0 flex-1 rounded bg-transparent px-1 text-xs ${
+                    sub.completed ? 'text-muted line-through' : 'text-fg'
+                  }`}
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove subtask ${sub.title}`}
+                  onClick={() => updateSubtasks(subtasks.filter(s => s.id !== sub.id))}
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-subtle opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover/sub:opacity-100"
+                >
+                  <X className="h-3 w-3" strokeWidth={2} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex items-center gap-1.5">
+          <input
+            type="text"
+            value={subtaskDraft}
+            maxLength={150}
+            onChange={e => setSubtaskDraft(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                addSubtask();
+              }
+            }}
+            placeholder="Add subtask…"
+            aria-label="New subtask title"
+            className="h-7 min-w-0 flex-1 rounded-md border border-border bg-bg px-2 text-xs text-fg placeholder:text-subtle"
+          />
+          <button
+            type="button"
+            onClick={addSubtask}
+            disabled={!subtaskDraft.trim()}
+            aria-label="Add subtask"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-bg px-2 text-xs text-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50"
+          >
+            <Plus className="h-3 w-3" strokeWidth={2} />
+            Add
+          </button>
+        </div>
+      </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
         <DatePicker
