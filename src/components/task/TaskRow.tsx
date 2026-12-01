@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { motion, Reorder, useDragControls } from 'motion/react';
 import { GripVertical, Trash2 } from 'lucide-react';
 import type { Priority, Todo } from '../../types/todo';
@@ -36,6 +37,46 @@ export function TaskRow({
 }: TaskRowProps) {
   const dragControls = useDragControls();
   const today = todayISO();
+  const [isTouch] = useState(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+  );
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressOrigin = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimer.current) clearTimeout(longPressTimer.current);
+    };
+  }, []);
+
+  function clearLongPress() {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+    pressOrigin.current = null;
+  }
+
+  function handleGripPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== 'touch') {
+      dragControls.start(e);
+      return;
+    }
+    clearLongPress();
+    pressOrigin.current = { x: e.clientX, y: e.clientY };
+    const nativeEvent = e.nativeEvent;
+    longPressTimer.current = setTimeout(() => {
+      longPressTimer.current = null;
+      dragControls.start(nativeEvent);
+    }, 180);
+  }
+
+  function handleGripPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!pressOrigin.current || !longPressTimer.current) return;
+    const dx = Math.abs(e.clientX - pressOrigin.current.x);
+    const dy = Math.abs(e.clientY - pressOrigin.current.y);
+    if (dx > 6 || dy > 6) clearLongPress();
+  }
 
   return (
     <Reorder.Item
@@ -46,12 +87,30 @@ export function TaskRow({
       layout="position"
       whileHover={{ y: -1 }}
       whileDrag={{ zIndex: 30, boxShadow: '0 12px 32px rgb(0 0 0 / 0.24)' }}
-      className="group relative rounded-md"
+      className="group relative overflow-hidden rounded-md"
     >
-      <div
+      {isTouch && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 flex items-center justify-end bg-danger/15 px-4 text-xs font-medium text-danger"
+        >
+          Delete
+        </div>
+      )}
+      <motion.div
+        drag={isTouch ? 'x' : false}
+        dragDirectionLock
+        dragConstraints={{ left: -120, right: 0 }}
+        dragElastic={{ left: 0.2, right: 0 }}
+        dragSnapToOrigin
+        onDragEnd={(_e, info) => {
+          if (info.offset.x <= -72 || info.velocity.x <= -400) {
+            onDelete();
+          }
+        }}
         className={cn(
-          'row-in relative flex min-h-10 items-center gap-2.5 rounded-md px-2 pr-1.5 transition-colors',
-          selected ? 'bg-surface-hover' : 'hover:bg-surface-hover'
+          'row-in relative flex min-h-11 items-center gap-2 rounded-md px-2 pr-1.5 transition-colors sm:min-h-10 sm:gap-2.5',
+          selected ? 'bg-surface-hover' : 'bg-bg hover:bg-surface-hover'
         )}
       >
         {selected && (
@@ -65,8 +124,11 @@ export function TaskRow({
 
         <div
           aria-hidden
-          onPointerDown={e => dragControls.start(e)}
-          className="-ml-1 hidden h-7 w-4 cursor-grab touch-none items-center justify-center text-subtle opacity-0 transition-opacity hover:text-fg active:cursor-grabbing group-hover:opacity-100 sm:flex"
+          onPointerDown={handleGripPointerDown}
+          onPointerMove={handleGripPointerMove}
+          onPointerUp={clearLongPress}
+          onPointerCancel={clearLongPress}
+          className="-ml-1.5 flex h-11 w-7 cursor-grab touch-none items-center justify-center text-subtle opacity-60 transition-opacity hover:text-fg active:cursor-grabbing group-hover:opacity-100 group-focus-within:opacity-100 sm:-ml-1 sm:h-7 sm:w-4 sm:opacity-0"
         >
           <GripVertical className="h-3.5 w-3.5" strokeWidth={1.75} />
         </div>
@@ -78,7 +140,7 @@ export function TaskRow({
             e.stopPropagation();
             onToggle();
           }}
-          className="-m-1 flex h-6 w-6 shrink-0 items-center justify-center"
+          className="-mx-1.5 flex h-11 w-11 shrink-0 items-center justify-center sm:-m-1 sm:h-6 sm:w-6"
         >
           <motion.span
             initial={false}
@@ -180,13 +242,13 @@ export function TaskRow({
             onDelete();
           }}
           className={cn(
-            'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-subtle opacity-0 transition-[opacity,transform,background-color,color] duration-150 hover:scale-110 hover:bg-surface hover:text-danger focus-visible:opacity-100 group-hover:opacity-100',
-            selected && 'opacity-100'
+            'flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-subtle opacity-100 transition-[opacity,transform,background-color,color] duration-150 hover:scale-110 hover:bg-surface hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 sm:h-7 sm:w-7 sm:opacity-0',
+            selected && 'sm:opacity-100'
           )}
         >
           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
         </button>
-      </div>
+      </motion.div>
 
       {open && (
         <TaskDetail

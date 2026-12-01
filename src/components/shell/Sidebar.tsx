@@ -66,7 +66,7 @@ function NavItem({
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group relative flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors',
+        'group relative flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors sm:min-h-0 sm:h-[30px]',
         active
           ? 'text-fg'
           : 'text-muted hover:bg-surface-hover hover:text-fg'
@@ -170,7 +170,7 @@ export function Sidebar({
           type="button"
           onClick={onToggleTheme}
           aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-fg"
+          className="flex h-11 w-11 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-fg sm:h-7 sm:w-7"
         >
           {theme === 'dark' ? (
             <motion.span
@@ -196,7 +196,7 @@ export function Sidebar({
           type="button"
           onClick={onOpenSettings}
           aria-label="Settings"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-fg"
+          className="flex h-11 w-11 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-fg sm:h-7 sm:w-7"
         >
           <Settings className="h-4 w-4" strokeWidth={1.75} />
         </button>

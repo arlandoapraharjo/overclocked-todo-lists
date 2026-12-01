@@ -24,7 +24,7 @@ export function TopBar({
         type="button"
         onClick={onOpenSidebar}
         aria-label="Open sidebar"
-        className="flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-fg min-[900px]:hidden"
+        className="flex h-11 w-11 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-fg sm:h-8 sm:w-8 min-[900px]:hidden"
       >
         <Menu className="h-4 w-4" strokeWidth={1.75} />
       </button>
