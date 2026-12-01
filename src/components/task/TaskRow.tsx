@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { motion, Reorder, useDragControls } from 'motion/react';
-import { GripVertical, ListChecks, Trash2 } from 'lucide-react';
+import { GripVertical, ListChecks, Repeat, Trash2 } from 'lucide-react';
 import type { Priority, Todo } from '../../types/todo';
 import { cn } from '../../lib/utils';
 import { formatDue, isOverdue, todayISO } from '../../lib/date';
@@ -218,6 +218,16 @@ export function TaskRow({
           )}
           {showCategory && (
             <span className="hidden text-[11px] text-subtle md:inline">{todo.category}</span>
+          )}
+          {todo.recurrence && (
+            <span
+              role="img"
+              aria-label={`Repeats ${todo.recurrence}`}
+              title={`Repeats ${todo.recurrence}`}
+              className="inline-flex items-center text-subtle"
+            >
+              <Repeat className="h-3 w-3" strokeWidth={1.75} />
+            </span>
           )}
           {todo.dueDate && (
             <span

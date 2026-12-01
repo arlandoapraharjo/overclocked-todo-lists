@@ -149,4 +149,38 @@ describe('useTodos', () => {
 
     expect(result.current.todos.map(t => t.id)).toEqual(['a']);
   });
+
+  it('spawns the next occurrence with reset subtasks on completion and removes it on undo', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-06-15T10:00:00'));
+      seed([
+        {
+          ...todo('r1', {
+            title: 'Standup',
+            dueDate: '2026-06-15',
+            recurrence: 'daily',
+            subtasks: [{ id: 's1', title: 'Prep', completed: true }],
+          }),
+        },
+      ]);
+      const { result } = renderHook(() => useTodos());
+
+      act(() => result.current.toggleTodo('r1'));
+      expect(result.current.todos).toHaveLength(2);
+      const spawned = result.current.todos[0];
+      expect(spawned.completed).toBe(false);
+      expect(spawned.dueDate).toBe('2026-06-16');
+      expect(spawned.subtasks?.[0].completed).toBe(false);
+      expect(result.current.todos[1].completed).toBe(true);
+      expect(result.current.canUndo).toBe(true);
+
+      act(() => result.current.undo());
+      expect(result.current.todos).toHaveLength(1);
+      expect(result.current.todos[0].id).toBe('r1');
+      expect(result.current.todos[0].completed).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

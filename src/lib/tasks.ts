@@ -1,7 +1,8 @@
-import type { Category, Priority, Subtask, Todo } from '../types/todo';
+import type { Category, Priority, RecurrenceRule, Subtask, Todo } from '../types/todo';
 
 export const CATEGORIES: Category[] = ['Work', 'Personal', 'Design', 'Urgent', 'General'];
 export const ESTIMATES = ['5m', '15m', '30m', '45m', '1h', '2h', '1d'];
+export const RECURRENCES: RecurrenceRule[] = ['daily', 'weekly', 'weekdays', 'monthly'];
 
 const PRIORITIES: Priority[] = ['low', 'medium', 'high'];
 
@@ -42,6 +43,8 @@ export function normalizeTodo(input: unknown): Todo | null {
         .filter((s): s is Subtask => s !== null)
     : undefined;
 
+  const recurrence = RECURRENCES.find(r => r === raw.recurrence);
+
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : uid(),
     title,
@@ -51,6 +54,7 @@ export function normalizeTodo(input: unknown): Todo | null {
     priority,
     category,
     dueDate,
+    recurrence,
     estimatedTime:
       typeof raw.estimatedTime === 'string' ? raw.estimatedTime.slice(0, 20).trim() : undefined,
     createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now(),

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addDaysISO, formatDue, isOverdue, nextWeekdayISO, todayISO } from './date';
+import { addDaysISO, formatDue, isOverdue, nextRecurrenceDate, nextWeekdayISO, todayISO } from './date';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -41,5 +41,18 @@ describe('addDaysISO and nextWeekdayISO', () => {
     expect(nextWeekdayISO('fri')).toBe('2026-06-19');
     expect(nextWeekdayISO('monday')).toBe('2026-06-22');
     expect(nextWeekdayISO('notaday')).toBeUndefined();
+  });
+});
+
+describe('nextRecurrenceDate', () => {
+  it('computes daily, weekly, weekdays, and monthly dates and clamps overdue to today', () => {
+    // 2026-06-15 is Monday; 2026-06-19 is Friday
+    expect(nextRecurrenceDate('2026-06-15', 'daily')).toBe('2026-06-16');
+    expect(nextRecurrenceDate('2026-06-15', 'weekly')).toBe('2026-06-22');
+    expect(nextRecurrenceDate('2026-06-19', 'weekdays')).toBe('2026-06-22');
+    expect(nextRecurrenceDate('2026-06-10', 'daily')).toBe('2026-06-16');
+
+    vi.setSystemTime(new Date('2026-01-31T10:00:00'));
+    expect(nextRecurrenceDate('2026-01-31', 'monthly')).toBe('2026-02-28');
   });
 });

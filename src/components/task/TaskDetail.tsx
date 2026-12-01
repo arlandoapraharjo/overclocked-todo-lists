@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Check, CheckCircle2, Plus, X } from 'lucide-react';
-import type { Category, Priority, Subtask, Todo } from '../../types/todo';
-import { CATEGORIES, uid } from '../../lib/tasks';
+import { Check, CheckCircle2, Plus, Repeat, X } from 'lucide-react';
+import type { Category, Priority, RecurrenceRule, Subtask, Todo } from '../../types/todo';
+import { CATEGORIES, RECURRENCES, uid } from '../../lib/tasks';
 import { ChipSelect, type ChipOption } from '../ui/ChipSelect';
 import { DatePicker } from '../ui/DatePicker';
 import { EstimateCombobox } from '../ui/EstimateCombobox';
@@ -19,6 +19,10 @@ const PRIORITY_OPTIONS: ChipOption<Priority>[] = [
   { value: 'low', label: 'Low', dotClass: 'bg-subtle' },
   { value: 'medium', label: 'Medium', dotClass: 'bg-warning' },
   { value: 'high', label: 'High', dotClass: 'bg-danger' },
+];
+const RECURRENCE_OPTIONS: ChipOption<'' | RecurrenceRule>[] = [
+  { value: '', label: 'No repeat' },
+  ...RECURRENCES.map(r => ({ value: r, label: r.charAt(0).toUpperCase() + r.slice(1) })),
 ];
 
 export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProps) {
@@ -191,6 +195,14 @@ export function TaskDetail({ todo, onChange, onDelete, onClose }: TaskDetailProp
           options={CATEGORY_OPTIONS}
           onChange={c => onChange({ category: c })}
           ariaLabel="Collection"
+        />
+
+        <ChipSelect
+          value={todo.recurrence ?? ''}
+          options={RECURRENCE_OPTIONS}
+          onChange={r => onChange({ recurrence: r || undefined })}
+          ariaLabel="Repeat"
+          icon={<Repeat className="h-3 w-3 text-muted" strokeWidth={1.75} />}
         />
 
         <span

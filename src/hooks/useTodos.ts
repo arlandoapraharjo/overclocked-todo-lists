@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Category, Priority, Todo } from '../types/todo';
-import { addDaysISO } from '../lib/date';
+import type { Category, Priority, RecurrenceRule, Todo } from '../types/todo';
+import { addDaysISO, nextRecurrenceDate } from '../lib/date';
 import { normalizeTodo, uid } from '../lib/tasks';
 
 const STORAGE_KEY = 'oc.tasks.v2';
@@ -54,6 +54,7 @@ export interface NewTodo {
   category: Category;
   priority: Priority;
   dueDate?: string;
+  recurrence?: RecurrenceRule;
   estimatedTime?: string;
   notes?: string;
 }
@@ -150,6 +151,7 @@ export function useTodos() {
       priority: input.priority,
       category: input.category,
       dueDate: input.dueDate || undefined,
+      recurrence: input.recurrence || undefined,
       estimatedTime: input.estimatedTime || undefined,
       notes: input.notes || undefined,
       createdAt: Date.now(),
@@ -169,6 +171,7 @@ export function useTodos() {
           priority: t.priority,
           category: t.category,
           dueDate: t.dueDate || undefined,
+          recurrence: t.recurrence || undefined,
           estimatedTime: t.estimatedTime || undefined,
           notes: t.notes || undefined,
           createdAt: now - i,
@@ -178,20 +181,51 @@ export function useTodos() {
     []
   );
 
-  const toggleTodo = useCallback((id: string) => {
-    setTodos(prev =>
-      prev.map(t =>
-        t.id === id
-          ? {
-              ...t,
-              completed: !t.completed,
-              completedAt: t.completed ? undefined : Date.now(),
-              updatedAt: Date.now(),
-            }
-          : t
-      )
-    );
-  }, []);
+  const toggleTodo = useCallback(
+    (id: string) => {
+      const list = todosRef.current;
+      const target = list.find(t => t.id === id);
+      if (!target) return;
+
+      const now = Date.now();
+      if (!target.completed && target.recurrence) {
+        recordUndo({
+          label: 'Completed recurring task',
+          mode: 'replace',
+          snapshot: list,
+        });
+        const nextTodo: Todo = {
+          ...target,
+          id: uid(),
+          completed: false,
+          completedAt: undefined,
+          dueDate: nextRecurrenceDate(target.dueDate, target.recurrence),
+          subtasks: target.subtasks?.map(s => ({ ...s, id: uid(), completed: false })),
+          createdAt: now,
+          updatedAt: undefined,
+        };
+        const updated = list.map(t =>
+          t.id === id ? { ...t, completed: true, completedAt: now, updatedAt: now } : t
+        );
+        setTodos([nextTodo, ...updated]);
+        return;
+      }
+
+      setTodos(prev =>
+        prev.map(t =>
+          t.id === id
+            ? {
+                ...t,
+                completed: !t.completed,
+                completedAt: t.completed ? undefined : now,
+                updatedAt: now,
+              }
+            : t
+        )
+      );
+    },
+    [recordUndo]
+  );
 
   const updateTodo = useCallback((id: string, patch: Partial<Todo>) => {
     setTodos(prev => prev.map(t => (t.id === id ? { ...t, ...patch, updatedAt: Date.now() } : t)));

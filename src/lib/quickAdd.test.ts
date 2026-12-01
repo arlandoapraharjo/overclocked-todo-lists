@@ -11,13 +11,14 @@ describe('parseQuickAdd', () => {
     // Monday 2026-03-02
     vi.setSystemTime(new Date(2026, 2, 2, 9, 0, 0));
 
-    const res = parseQuickAdd('Ship release notes #work !high 30m fri');
+    const res = parseQuickAdd('Ship release notes #work !high 30m fri !weekly');
     expect(res.cleanTitle).toBe('Ship release notes');
     expect(res.category).toBe('Work');
     expect(res.priority).toBe('high');
     expect(res.estimatedTime).toBe('30m');
     expect(res.dueDate).toBe('2026-03-06');
-    expect(res.tokens).toHaveLength(4);
+    expect(res.recurrence).toBe('weekly');
+    expect(res.tokens).toHaveLength(5);
   });
 
   it('supports tomorrow, besok, and lusa', () => {

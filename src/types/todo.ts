@@ -1,5 +1,7 @@
 export type Priority = 'low' | 'medium' | 'high';
 
+export type RecurrenceRule = 'daily' | 'weekly' | 'weekdays' | 'monthly';
+
 export type Category = 'Work' | 'Personal' | 'Design' | 'Urgent' | 'General';
 
 export interface Subtask {
@@ -17,6 +19,7 @@ export interface Todo {
   priority: Priority;
   category: Category;
   dueDate?: string; // YYYY-MM-DD
+  recurrence?: RecurrenceRule;
   estimatedTime?: string; // "15m", "1h 30m"
   createdAt: number;
   updatedAt?: number;

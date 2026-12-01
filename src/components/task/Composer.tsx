@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Loader2, Plus, Sparkles, X } from 'lucide-react';
+import { Check, Loader2, Plus, Repeat, Sparkles, X } from 'lucide-react';
 import { parseTasksFromText, type ParsedTask } from '../../services/aiParser';
 import { formatDue } from '../../lib/date';
 import { parseQuickAdd, stripQuickAddToken } from '../../lib/quickAdd';
-import { CATEGORIES } from '../../lib/tasks';
+import { CATEGORIES, RECURRENCES } from '../../lib/tasks';
 import { ChipSelect, type ChipOption } from '../ui/ChipSelect';
 import { DatePicker } from '../ui/DatePicker';
 import { EstimateCombobox } from '../ui/EstimateCombobox';
 import type { NewTodo } from '../../hooks/useTodos';
-import type { Category, Priority } from '../../types/todo';
+import type { Category, Priority, RecurrenceRule } from '../../types/todo';
 
 interface PreviewRow {
   id: number;
@@ -31,6 +31,10 @@ const PRIORITY_OPTIONS: ChipOption<Priority>[] = [
   { value: 'medium', label: 'Medium', dotClass: 'bg-warning' },
   { value: 'high', label: 'High', dotClass: 'bg-danger' },
 ];
+const RECURRENCE_OPTIONS: ChipOption<'' | RecurrenceRule>[] = [
+  { value: '', label: 'No repeat' },
+  ...RECURRENCES.map(r => ({ value: r, label: r.charAt(0).toUpperCase() + r.slice(1) })),
+];
 
 interface ComposerProps {
   onAdd: (todo: NewTodo) => void;
@@ -45,6 +49,7 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
   const [priority, setPriority] = useState<Priority>('medium');
   const [dueDate, setDueDate] = useState('');
   const [estimate, setEstimate] = useState('');
+  const [recurrence, setRecurrence] = useState<'' | RecurrenceRule>('');
   const [focused, setFocused] = useState(false);
 
   const [notesOpen, setNotesOpen] = useState(false);
@@ -63,7 +68,14 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
   const quick = parseQuickAdd(title);
 
   const showMeta =
-    focused || !!title || !!dueDate || !!estimate || notesOpen || priority !== 'medium' || category !== 'General';
+    focused ||
+    !!title ||
+    !!dueDate ||
+    !!estimate ||
+    !!recurrence ||
+    notesOpen ||
+    priority !== 'medium' ||
+    category !== 'General';
 
   function resetNotes() {
     abortRef.current?.abort();
@@ -84,11 +96,13 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
       category: quick.category ?? category,
       priority: quick.priority ?? priority,
       dueDate: quick.dueDate ?? (dueDate || undefined),
+      recurrence: quick.recurrence ?? (recurrence || undefined),
       estimatedTime: quick.estimatedTime ?? (estimate || undefined),
     });
     setTitle('');
     setDueDate('');
     setEstimate('');
+    setRecurrence('');
     inputRef.current?.focus();
   }
 
@@ -239,6 +253,14 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
             options={PRIORITY_OPTIONS}
             onChange={setPriority}
             ariaLabel="Priority"
+          />
+
+          <ChipSelect
+            value={recurrence}
+            options={RECURRENCE_OPTIONS}
+            onChange={setRecurrence}
+            ariaLabel="Repeat"
+            icon={<Repeat className="h-3 w-3 text-muted" strokeWidth={1.75} />}
           />
 
           <button

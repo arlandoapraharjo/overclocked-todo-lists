@@ -1,9 +1,9 @@
-import type { Category, Priority } from '../types/todo';
+import type { Category, Priority, RecurrenceRule } from '../types/todo';
 import { addDaysISO, nextWeekdayISO } from './date';
-import { CATEGORIES } from './tasks';
+import { CATEGORIES, RECURRENCES } from './tasks';
 
 export interface QuickAddToken {
-  kind: 'dueDate' | 'estimatedTime' | 'category' | 'priority';
+  kind: 'dueDate' | 'estimatedTime' | 'category' | 'priority' | 'recurrence';
   raw: string;
   label: string;
   value: string;
@@ -15,6 +15,7 @@ export interface QuickAddResult {
   estimatedTime?: string;
   category?: Category;
   priority?: Priority;
+  recurrence?: RecurrenceRule;
   tokens: QuickAddToken[];
 }
 
@@ -36,6 +37,7 @@ export function parseQuickAdd(input: string): QuickAddResult {
   let estimatedTime: string | undefined;
   let category: Category | undefined;
   let priority: Priority | undefined;
+  let recurrence: RecurrenceRule | undefined;
 
   const parts = input.split(/(\s+)/);
   const kept: string[] = [];
@@ -65,6 +67,12 @@ export function parseQuickAdd(input: string): QuickAddResult {
         tokens.push({ kind: 'priority', raw: part, label: `!${normalized}`, value: normalized });
         continue;
       }
+      const rec = RECURRENCES.find(r => r === p);
+      if (rec) {
+        recurrence = rec;
+        tokens.push({ kind: 'recurrence', raw: part, label: rec, value: rec });
+        continue;
+      }
     }
 
     const durMatch = part.match(/^(\d+(?:m|min|mins|h|hr|hrs|d))$/i);
@@ -86,7 +94,7 @@ export function parseQuickAdd(input: string): QuickAddResult {
   }
 
   const cleanTitle = kept.join('').replace(/\s{2,}/g, ' ').trim();
-  return { cleanTitle, dueDate, estimatedTime, category, priority, tokens };
+  return { cleanTitle, dueDate, estimatedTime, category, priority, recurrence, tokens };
 }
 
 export function stripQuickAddToken(input: string, raw: string): string {
