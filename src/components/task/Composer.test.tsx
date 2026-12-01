@@ -1,0 +1,81 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createRef } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Composer } from './Composer';
+import * as aiParser from '../../services/aiParser';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-06-15T10:00:00'));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('Composer', () => {
+  it('parses quick-add tokens and submits normalized metadata', () => {
+    const onAdd = vi.fn();
+    render(
+      <Composer
+        onAdd={onAdd}
+        onAddBatch={vi.fn()}
+        onOpenSettings={vi.fn()}
+        inputRef={createRef()}
+      />
+    );
+
+    const input = screen.getByLabelText('New task title');
+    fireEvent.change(input, { target: { value: 'Ship release #work !high 30m tomorrow' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(onAdd).toHaveBeenCalledWith({
+      title: 'Ship release',
+      category: 'Work',
+      priority: 'high',
+      dueDate: '2026-06-16',
+      estimatedTime: '30m',
+    });
+  });
+
+  it('adds only checked rows from the editable brain-dump preview', async () => {
+    vi.useRealTimers();
+    const onAddBatch = vi.fn();
+    vi.spyOn(aiParser, 'parseTasksFromText').mockResolvedValue({
+      source: 'local',
+      tasks: [
+        { title: 'First task', priority: 'high', category: 'Work' },
+        { title: 'Second task', priority: 'low', category: 'General' },
+      ],
+    });
+
+    render(
+      <Composer
+        onAdd={vi.fn()}
+        onAddBatch={onAddBatch}
+        onOpenSettings={vi.fn()}
+        inputRef={createRef()}
+      />
+    );
+
+    fireEvent.focus(screen.getByLabelText('New task title'));
+    fireEvent.click(screen.getByRole('button', { name: /paste notes/i }));
+    fireEvent.change(screen.getByLabelText('Notes to extract tasks from'), {
+      target: { value: 'First task\nSecond task' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Extract' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Add 2 tasks' })).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Second task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 task' }));
+
+    expect(onAddBatch).toHaveBeenCalledWith([
+      expect.objectContaining({ title: 'First task', priority: 'high', category: 'Work' }),
+    ]);
+  });
+});
