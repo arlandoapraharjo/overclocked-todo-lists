@@ -68,17 +68,50 @@ export function useTodos() {
   todosRef.current = todos;
   const undoRef = useRef<UndoEntry | null>(null);
 
+  const writeTodos = useCallback((list: Todo[]) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      setStorageError(null);
+    } catch {
+      setStorageError('Could not save to this browser. Your latest changes are not stored.');
+    }
+  }, []);
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
-        setStorageError(null);
-      } catch {
-        setStorageError('Could not save to this browser. Your latest changes are not stored.');
-      }
-    }, 250);
+    const timer = setTimeout(() => writeTodos(todos), 250);
     return () => clearTimeout(timer);
-  }, [todos]);
+  }, [todos, writeTodos]);
+
+  // Flush the debounced write before the page is hidden or unloaded.
+  useEffect(() => {
+    const flush = () => writeTodos(todosRef.current);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [writeTodos]);
+
+  // Adopt writes from another tab so they are not overwritten by this one.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY || event.newValue === null) return;
+      try {
+        const parsed: unknown = JSON.parse(event.newValue);
+        if (!Array.isArray(parsed)) return;
+        const next = parsed.map(normalizeTodo).filter((t): t is Todo => t !== null);
+        setTodos(prev => (JSON.stringify(prev) === event.newValue ? prev : next));
+      } catch {
+        /* ignore malformed cross-tab writes */
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const recordUndo = useCallback((entry: UndoEntry) => {
     undoRef.current = entry;
