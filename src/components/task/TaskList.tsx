@@ -210,12 +210,19 @@ export function TaskList({
     );
   }
 
-  function renderList(items: Todo[]) {
+  function renderList(items: Todo[], groupLabel?: string) {
+    const label = groupLabel ? `${groupLabel} tasks` : `${viewTitle(view)} tasks`;
     if (!reorderable) {
-      return <ul className="space-y-0.5">{items.map(renderRow)}</ul>;
+      return (
+        <ul role="listbox" aria-label={label} className="space-y-0.5">
+          {items.map(renderRow)}
+        </ul>
+      );
     }
     return (
       <Reorder.Group
+        role="listbox"
+        aria-label={label}
         axis="y"
         values={items}
         onReorder={nextGroup => {
@@ -243,7 +250,7 @@ export function TaskList({
               <h2 className="sticky top-0 z-10 bg-bg/95 py-1.5 text-[11px] font-medium text-subtle">
                 {group.label}
               </h2>
-              {renderList(group.todos)}
+              {renderList(group.todos, group.label)}
             </section>
           ))}
         </div>
