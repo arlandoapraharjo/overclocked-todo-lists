@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Check, Loader2, Plus, Sparkles, X } from 'lucide-react';
 import { parseTasksFromText, type ParsedTask } from '../../services/aiParser';
 import { formatDue } from '../../lib/date';
+import { parseQuickAdd, stripQuickAddToken } from '../../lib/quickAdd';
 import { CATEGORIES } from '../../lib/tasks';
 import { ChipSelect, type ChipOption } from '../ui/ChipSelect';
 import { DatePicker } from '../ui/DatePicker';
@@ -59,6 +60,8 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
     if (notesOpen) notesRef.current?.focus();
   }, [notesOpen]);
 
+  const quick = parseQuickAdd(title);
+
   const showMeta =
     focused || !!title || !!dueDate || !!estimate || notesOpen || priority !== 'medium' || category !== 'General';
 
@@ -75,13 +78,13 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!quick.cleanTitle) return;
     onAdd({
-      title,
-      category,
-      priority,
-      dueDate: dueDate || undefined,
-      estimatedTime: estimate || undefined,
+      title: quick.cleanTitle,
+      category: quick.category ?? category,
+      priority: quick.priority ?? priority,
+      dueDate: quick.dueDate ?? (dueDate || undefined),
+      estimatedTime: quick.estimatedTime ?? (estimate || undefined),
     });
     setTitle('');
     setDueDate('');
@@ -168,12 +171,36 @@ export function Composer({ onAdd, onAddBatch, onOpenSettings, inputRef }: Compos
         />
         <button
           type="submit"
-          disabled={!title.trim()}
+          disabled={!quick.cleanTitle}
           className="h-7 shrink-0 rounded-md bg-accent px-2.5 text-xs font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
         >
           Add
         </button>
       </form>
+
+      {quick.tokens.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-1.5" aria-label="Detected quick-add tags">
+          {quick.tokens.map((tok, i) => (
+            <span
+              key={`${tok.kind}-${tok.raw}-${i}`}
+              className="inline-flex h-5 items-center gap-1 rounded-sm border border-border bg-bg px-1.5 text-[11px] text-fg"
+            >
+              <span>{tok.kind === 'dueDate' ? formatDue(tok.value) : tok.label}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setTitle(prev => stripQuickAddToken(prev, tok.raw));
+                  inputRef.current?.focus();
+                }}
+                aria-label={`Remove ${tok.label}`}
+                className="flex h-3.5 w-3.5 items-center justify-center rounded text-subtle hover:text-fg"
+              >
+                <X className="h-2.5 w-2.5" strokeWidth={2} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
 
       <AnimatePresence initial={false}>
         {showMeta && (
