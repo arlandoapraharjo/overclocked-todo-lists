@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { countViews, viewTitle, viewTodos } from './nav';
+import { countViews, groupByDueDate, sortTodos, viewTitle, viewTodos } from './nav';
 import type { Todo } from '../types/todo';
 
 const todo = (overrides: Partial<Todo> = {}): Todo => ({
@@ -77,5 +77,26 @@ describe('countViews', () => {
       completed: 2,
       categories: { Work: 1, Personal: 1, Design: 0, Urgent: 0, General: 3 },
     });
+  });
+});
+
+describe('sortTodos', () => {
+  it('sorts by priority, dueDate, and created while keeping manual order intact', () => {
+    const sample = [
+      todo({ id: 'a', priority: 'low', dueDate: '2026-06-20', createdAt: 10 }),
+      todo({ id: 'b', priority: 'high', createdAt: 30 }),
+      todo({ id: 'c', priority: 'medium', dueDate: '2026-06-15', createdAt: 20 }),
+    ];
+    expect(sortTodos(sample, 'manual').map(t => t.id)).toEqual(['a', 'b', 'c']);
+    expect(sortTodos(sample, 'priority').map(t => t.id)).toEqual(['b', 'c', 'a']);
+    expect(sortTodos(sample, 'dueDate').map(t => t.id)).toEqual(['c', 'a', 'b']);
+    expect(sortTodos(sample, 'created').map(t => t.id)).toEqual(['b', 'c', 'a']);
+  });
+});
+
+describe('groupByDueDate', () => {
+  it('groups tasks into Overdue, Today, Tomorrow, Later, and No date', () => {
+    const groups = groupByDueDate(todos);
+    expect(groups.map(g => g.label)).toEqual(['Overdue', 'Today', 'Tomorrow', 'Later', 'No date']);
   });
 });

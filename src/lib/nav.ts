@@ -1,6 +1,14 @@
-import type { Category, Todo, View } from '../types/todo';
+import type { Category, Priority, Todo, View } from '../types/todo';
 import { CATEGORIES } from './tasks';
 import { todayISO } from './date';
+
+export type SortMode = 'manual' | 'dueDate' | 'priority' | 'created';
+
+export interface DueGroup {
+  key: string;
+  label: string;
+  todos: Todo[];
+}
 
 export interface ViewCounts {
   inbox: number;
@@ -64,4 +72,68 @@ export function countViews(todos: Todo[]): ViewCounts {
     else if (t.dueDate) counts.upcoming += 1;
   }
   return counts;
+}
+
+const PRIORITY_WEIGHT: Record<Priority, number> = { high: 3, medium: 2, low: 1 };
+
+export function sortTodos(todos: Todo[], sort: SortMode): Todo[] {
+  if (sort === 'manual') return todos;
+  const copy = [...todos];
+  if (sort === 'priority') {
+    return copy.sort((a, b) => PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority]);
+  }
+  if (sort === 'created') {
+    return copy.sort((a, b) => b.createdAt - a.createdAt);
+  }
+  // dueDate: tasks with a due date first (earliest to latest), then undated tasks
+  return copy.sort((a, b) => {
+    if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+    if (a.dueDate) return -1;
+    if (b.dueDate) return 1;
+    return 0;
+  });
+}
+
+function offsetISO(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function groupByDueDate(todos: Todo[]): DueGroup[] {
+  const today = todayISO();
+  const tomorrow = offsetISO(1);
+  const weekEnd = offsetISO(7);
+
+  const buckets: Record<string, Todo[]> = {
+    overdue: [],
+    today: [],
+    tomorrow: [],
+    week: [],
+    later: [],
+    none: [],
+  };
+
+  for (const todo of todos) {
+    if (!todo.dueDate) buckets.none.push(todo);
+    else if (todo.dueDate < today) buckets.overdue.push(todo);
+    else if (todo.dueDate === today) buckets.today.push(todo);
+    else if (todo.dueDate === tomorrow) buckets.tomorrow.push(todo);
+    else if (todo.dueDate <= weekEnd) buckets.week.push(todo);
+    else buckets.later.push(todo);
+  }
+
+  const order: [string, string][] = [
+    ['overdue', 'Overdue'],
+    ['today', 'Today'],
+    ['tomorrow', 'Tomorrow'],
+    ['week', 'This week'],
+    ['later', 'Later'],
+    ['none', 'No date'],
+  ];
+
+  return order
+    .filter(([key]) => buckets[key].length > 0)
+    .map(([key, label]) => ({ key, label, todos: buckets[key] }));
 }

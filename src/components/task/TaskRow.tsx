@@ -11,6 +11,7 @@ interface TaskRowProps {
   open: boolean;
   selected: boolean;
   showCategory: boolean;
+  reorderable?: boolean;
   onSelect: () => void;
   onOpen: () => void;
   onToggle: () => void;
@@ -29,6 +30,7 @@ export function TaskRow({
   open,
   selected,
   showCategory,
+  reorderable = true,
   onSelect,
   onOpen,
   onToggle,
@@ -78,17 +80,8 @@ export function TaskRow({
     if (dx > 6 || dy > 6) clearLongPress();
   }
 
-  return (
-    <Reorder.Item
-      value={todo}
-      id={`task-${todo.id}`}
-      dragListener={false}
-      dragControls={dragControls}
-      layout="position"
-      whileHover={{ y: -1 }}
-      whileDrag={{ zIndex: 30, boxShadow: '0 12px 32px rgb(0 0 0 / 0.24)' }}
-      className="group relative overflow-hidden rounded-md"
-    >
+  const rowBody = (
+    <>
       {isTouch && (
         <div
           aria-hidden
@@ -122,16 +115,18 @@ export function TaskRow({
           />
         )}
 
-        <div
-          aria-hidden
-          onPointerDown={handleGripPointerDown}
-          onPointerMove={handleGripPointerMove}
-          onPointerUp={clearLongPress}
-          onPointerCancel={clearLongPress}
-          className="-ml-1.5 flex h-11 w-7 cursor-grab touch-none items-center justify-center text-subtle opacity-60 transition-opacity hover:text-fg active:cursor-grabbing group-hover:opacity-100 group-focus-within:opacity-100 sm:-ml-1 sm:h-7 sm:w-4 sm:opacity-0"
-        >
-          <GripVertical className="h-3.5 w-3.5" strokeWidth={1.75} />
-        </div>
+        {reorderable && (
+          <div
+            aria-hidden
+            onPointerDown={handleGripPointerDown}
+            onPointerMove={handleGripPointerMove}
+            onPointerUp={clearLongPress}
+            onPointerCancel={clearLongPress}
+            className="-ml-1.5 flex h-11 w-7 cursor-grab touch-none items-center justify-center text-subtle opacity-60 transition-opacity hover:text-fg active:cursor-grabbing group-hover:opacity-100 group-focus-within:opacity-100 sm:-ml-1 sm:h-7 sm:w-4 sm:opacity-0"
+          >
+            <GripVertical className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </div>
+        )}
 
         <button
           type="button"
@@ -258,6 +253,29 @@ export function TaskRow({
           onClose={onOpen}
         />
       )}
+    </>
+  );
+
+  if (!reorderable) {
+    return (
+      <motion.li layout="position" id={`task-${todo.id}`} className="group relative overflow-hidden rounded-md">
+        {rowBody}
+      </motion.li>
+    );
+  }
+
+  return (
+    <Reorder.Item
+      value={todo}
+      id={`task-${todo.id}`}
+      dragListener={false}
+      dragControls={dragControls}
+      layout="position"
+      whileHover={{ y: -1 }}
+      whileDrag={{ zIndex: 30, boxShadow: '0 12px 32px rgb(0 0 0 / 0.24)' }}
+      className="group relative overflow-hidden rounded-md"
+    >
+      {rowBody}
     </Reorder.Item>
   );
 }

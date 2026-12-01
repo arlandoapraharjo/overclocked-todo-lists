@@ -1,14 +1,16 @@
 import { useEffect } from 'react';
-import { ListTodo } from 'lucide-react';
+import { CheckCircle2, ListTodo } from 'lucide-react';
 import { Reorder } from 'motion/react';
 import type { Todo, View } from '../../types/todo';
-import { viewTitle } from '../../lib/nav';
+import { groupByDueDate, viewTitle, type SortMode } from '../../lib/nav';
 import { TaskRow } from './TaskRow';
 
 interface TaskListProps {
   todos: Todo[];
   view: View;
   query: string;
+  sort: SortMode;
+  todayCleared?: boolean;
   selectedId: string | null;
   openId: string | null;
   onSelect: (id: string | null) => void;
@@ -26,6 +28,8 @@ export function TaskList({
   todos,
   view,
   query,
+  sort,
+  todayCleared = false,
   selectedId,
   openId,
   onSelect,
@@ -38,18 +42,36 @@ export function TaskList({
   onFocusComposer,
   onClearSearch,
 }: TaskListProps) {
+  const reorderable = sort === 'manual';
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (document.querySelector('dialog[open]')) return;
       const target = e.target as HTMLElement;
       const typing = target.closest('input, textarea, select, [contenteditable="true"]');
       if (typing) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const interactive = target.closest('button, a');
-      if (interactive && (e.key === 'Enter' || e.key === ' ')) return;
 
       const index = todos.findIndex(t => t.id === selectedId);
       const current = todos[index];
+
+      if (e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        if (!reorderable || !current) return;
+        const delta = e.key === 'ArrowUp' ? -1 : 1;
+        const targetIndex = index + delta;
+        if (targetIndex < 0 || targetIndex >= todos.length) return;
+        e.preventDefault();
+        const next = [...todos];
+        [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+        onReorder(next);
+        requestAnimationFrame(() => {
+          document.getElementById(`task-${current.id}`)?.scrollIntoView({ block: 'nearest' });
+        });
+        return;
+      }
+
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const interactive = target.closest('button, a');
+      if (interactive && (e.key === 'Enter' || e.key === ' ')) return;
 
       const move = (next: number) => {
         const item = todos[Math.max(0, Math.min(todos.length - 1, next))];
@@ -97,56 +119,66 @@ export function TaskList({
 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [todos, selectedId, openId, onSelect, onOpen, onToggle, onDelete]);
+  }, [todos, selectedId, openId, reorderable, onSelect, onOpen, onToggle, onDelete, onReorder]);
 
   if (todos.length === 0) {
     const empty = query
       ? {
-          title: `No results for “${query}”`,
-          hint: 'Try a different word, or clear the search.',
+          line: `No results for “${query}”.`,
           action: 'Clear search',
           run: onClearSearch,
+          celebrate: false,
         }
       : view === 'completed'
         ? {
-            title: 'Nothing completed yet',
-            hint: 'Tasks you finish will show up here.',
+            line: 'Nothing completed yet — finished tasks appear here.',
             action: 'Back to Inbox',
             run: () => onNavigate('inbox'),
+            celebrate: false,
           }
         : view === 'today'
-          ? {
-              title: 'Nothing due today',
-              hint: 'Tasks due today or earlier will show up here.',
-              action: 'Add a task',
-              run: onFocusComposer,
-            }
-          : view === 'upcoming'
+          ? todayCleared
             ? {
-                title: 'Nothing scheduled',
-                hint: 'Tasks with a future due date will show up here.',
+                line: 'All clear for today. Enjoy the rest of your day.',
                 action: 'Add a task',
                 run: onFocusComposer,
+                celebrate: true,
+              }
+            : {
+                line: 'Nothing due today.',
+                action: 'Add a task',
+                run: onFocusComposer,
+                celebrate: false,
+              }
+          : view === 'upcoming'
+            ? {
+                line: 'Nothing scheduled ahead.',
+                action: 'Add a task',
+                run: onFocusComposer,
+                celebrate: false,
               }
             : view.startsWith('category:')
               ? {
-                  title: `Nothing in ${viewTitle(view)}`,
-                  hint: 'Add a task to this collection.',
+                  line: `Nothing in ${viewTitle(view)} yet.`,
                   action: 'Add a task',
                   run: onFocusComposer,
+                  celebrate: false,
                 }
               : {
-                  title: 'No tasks yet',
-                  hint: 'Add your first task above and it will show up here.',
+                  line: 'No tasks yet. Add your first task above.',
                   action: 'Add a task',
                   run: onFocusComposer,
+                  celebrate: false,
                 };
 
     return (
       <div className="panel-in py-16 text-center">
-        <ListTodo className="empty-float mx-auto h-5 w-5 text-subtle" strokeWidth={1.5} />
-        <p className="mt-3 text-[15px] font-semibold">{empty.title}</p>
-        <p className="mt-1 text-[13px] text-muted">{empty.hint}</p>
+        {empty.celebrate ? (
+          <CheckCircle2 className="mx-auto h-5 w-5 text-success" strokeWidth={1.75} />
+        ) : (
+          <ListTodo className="empty-float mx-auto h-5 w-5 text-subtle" strokeWidth={1.5} />
+        )}
+        <p className="mt-3 text-sm text-muted">{empty.line}</p>
         <button
           type="button"
           onClick={empty.run}
@@ -158,29 +190,72 @@ export function TaskList({
     );
   }
 
+  const shouldGroup = !query.trim() && (view === 'today' || view === 'upcoming' || view === 'all');
+
+  function renderRow(todo: Todo) {
+    return (
+      <TaskRow
+        key={todo.id}
+        todo={todo}
+        open={openId === todo.id}
+        selected={selectedId === todo.id}
+        showCategory={view === 'inbox' || view === 'all'}
+        reorderable={reorderable}
+        onSelect={() => onSelect(todo.id)}
+        onOpen={() => onOpen(openId === todo.id ? null : todo.id)}
+        onToggle={() => onToggle(todo.id)}
+        onDelete={() => onDelete(todo.id)}
+        onChange={patch => onChange(todo.id, patch)}
+      />
+    );
+  }
+
+  function renderList(items: Todo[]) {
+    if (!reorderable) {
+      return <ul className="space-y-0.5">{items.map(renderRow)}</ul>;
+    }
+    return (
+      <Reorder.Group
+        axis="y"
+        values={items}
+        onReorder={nextGroup => {
+          if (items.length === todos.length) {
+            onReorder(nextGroup);
+            return;
+          }
+          const groupIds = new Set(items.map(t => t.id));
+          let cursor = 0;
+          onReorder(todos.map(t => (groupIds.has(t.id) ? nextGroup[cursor++] : t)));
+        }}
+        className="space-y-0.5"
+      >
+        {items.map(renderRow)}
+      </Reorder.Group>
+    );
+  }
+
   return (
     <>
-      <Reorder.Group axis="y" values={todos} onReorder={onReorder} className="space-y-0.5">
-        {todos.map(todo => (
-          <TaskRow
-            key={todo.id}
-            todo={todo}
-            open={openId === todo.id}
-            selected={selectedId === todo.id}
-            showCategory={view === 'inbox' || view === 'all'}
-            onSelect={() => onSelect(todo.id)}
-            onOpen={() => onOpen(openId === todo.id ? null : todo.id)}
-            onToggle={() => onToggle(todo.id)}
-            onDelete={() => onDelete(todo.id)}
-            onChange={patch => onChange(todo.id, patch)}
-          />
-        ))}
-      </Reorder.Group>
+      {shouldGroup ? (
+        <div className="space-y-4">
+          {groupByDueDate(todos).map(group => (
+            <section key={group.key} aria-label={group.label}>
+              <h2 className="sticky top-0 z-10 bg-bg/95 py-1.5 text-[11px] font-medium text-subtle">
+                {group.label}
+              </h2>
+              {renderList(group.todos)}
+            </section>
+          ))}
+        </div>
+      ) : (
+        renderList(todos)
+      )}
 
       <p className="mt-6 hidden items-center gap-3 font-mono text-[11px] text-subtle sm:flex">
         <span>j k move</span>
         <span>x done</span>
         <span>↵ open</span>
+        {reorderable && <span>⌥↑↓ reorder</span>}
         <span>⌫ delete</span>
       </p>
     </>

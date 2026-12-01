@@ -9,7 +9,7 @@ import { TaskList } from './components/task/TaskList';
 import { CommandPalette } from './components/CommandPalette';
 import { SettingsDialog } from './components/SettingsDialog';
 import { Toast } from './components/ui/Toast';
-import { countViews, viewTitle, viewTodos } from './lib/nav';
+import { countViews, sortTodos, viewTitle, viewTodos, type SortMode } from './lib/nav';
 import { formatMinutes, sumMinutes } from './lib/duration';
 import { exportTodos } from './lib/backup';
 import type { Todo, View } from './types/todo';
@@ -37,6 +37,7 @@ export default function App() {
     document.documentElement.classList.contains('dark') ? 'dark' : 'light'
   );
   const [view, setView] = useState<View>('inbox');
+  const [sort, setSort] = useState<SortMode>('manual');
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -47,8 +48,15 @@ export default function App() {
   const composerRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const visible = useMemo(() => viewTodos(todos, view, query), [todos, view, query]);
+  const visible = useMemo(
+    () => sortTodos(viewTodos(todos, view, query), sort),
+    [todos, view, query, sort]
+  );
   const counts = useMemo(() => countViews(todos), [todos]);
+  const [hadToday, setHadToday] = useState(() => counts.today > 0);
+  if (counts.today > 0 && !hadToday) setHadToday(true);
+  if (view !== 'today' && counts.today === 0 && hadToday) setHadToday(false);
+  const todayCleared = view === 'today' && counts.today === 0 && hadToday;
   const visibleIds = useMemo(() => new Set(visible.map(t => t.id)), [visible]);
   const activeSelectedId = selectedId && visibleIds.has(selectedId) ? selectedId : null;
   const activeOpenId = openId && visibleIds.has(openId) ? openId : null;
@@ -182,7 +190,13 @@ export default function App() {
 
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[720px] px-5 py-8 sm:px-8">
-            <PageHeader title={viewTitle(view)} meta={meta} percent={percent} />
+            <PageHeader
+              title={viewTitle(view)}
+              meta={meta}
+              percent={percent}
+              sort={sort}
+              onSortChange={setSort}
+            />
 
             <div className="mt-5">
               <Composer
@@ -198,6 +212,8 @@ export default function App() {
                 todos={visible}
                 view={view}
                 query={query}
+                sort={sort}
+                todayCleared={todayCleared}
                 selectedId={activeSelectedId}
                 openId={activeOpenId}
                 onSelect={setSelectedId}
