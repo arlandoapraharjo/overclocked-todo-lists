@@ -115,4 +115,30 @@ describe('TaskDetail editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete task from details' }));
     expect(onDelete).toHaveBeenCalledOnce();
   });
+
+  it('closes when tapping outside the task row but not inside it', () => {
+    const onClose = vi.fn();
+    render(
+      <div>
+        <ul>
+          <li id="task-t1">
+            <TaskDetail
+              todo={baseTodo}
+              saved={false}
+              onChange={vi.fn()}
+              onEdit={vi.fn()}
+              onClose={onClose}
+            />
+          </li>
+        </ul>
+        <button type="button">Outside</button>
+      </div>
+    );
+
+    fireEvent.pointerDown(screen.getByLabelText('Note'));
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 });

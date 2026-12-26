@@ -21,6 +21,14 @@ export interface ParseResult {
 export interface ParseOptions {
   signal?: AbortSignal;
   categories?: Category[];
+  defaultCategory?: Category;
+  defaultDueDate?: string;
+}
+
+interface LocalParseOptions {
+  categories?: Category[];
+  defaultCategory?: Category;
+  defaultDueDate?: string;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -30,6 +38,24 @@ const MAX_INPUT_LENGTH = 4000;
 const MAX_TITLE_LENGTH = 150;
 
 const TASK_ITEM_REQUIRED = ['title', 'estimatedTime', 'priority', 'category', 'dueDate', 'notes'];
+
+function resolveCategory(raw: string, categories: Category[], fallback: Category): Category {
+  const trimmed = raw.trim().toLowerCase();
+  return categories.find(c => c.toLowerCase() === trimmed) ?? fallback;
+}
+
+function resolveFallbackCategory(categories: Category[], preferred?: Category): Category {
+  if (preferred) {
+    const match = categories.find(c => c.toLowerCase() === preferred.toLowerCase());
+    if (match) return match;
+  }
+  return categories.find(c => c.toLowerCase() === 'general') ?? categories[0] ?? 'General';
+}
+
+function normalizeDefaultDueDate(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed && DATE_RE.test(trimmed) ? trimmed : undefined;
+}
 
 function buildJsonSchema(categories: Category[]) {
   return {
@@ -128,7 +154,7 @@ function sanitizeString(str: string, stripTags = false): string {
   return out.trim();
 }
 
-function buildSystemPrompt(categories: Category[]): string {
+function buildSystemPrompt(categories: Category[], defaultCategory?: Category): string {
   const today = todayISO();
   const locale = typeof navigator !== 'undefined' ? navigator.language : 'en';
   const catList = categories.map(c => `"${c}"`).join(', ');
@@ -137,7 +163,7 @@ For each task:
 1. "title": Concise, clear task summary (max 150 chars, no HTML/script tags).
 2. "estimatedTime": Duration string (e.g. "15m", "30m", "1h", "2h", "1d") or an empty string.
 3. "priority": One of "high" (urgent/blocking/critical), "medium" (standard), or "low" (nice to have/backlog).
-4. "category": One of ${catList}.
+4. "category": One of ${catList}${defaultCategory ? `; use "${defaultCategory}" when the text does not clearly fit another one` : ''}.
 5. "dueDate": YYYY-MM-DD resolved from relative dates ("today", "tomorrow", "besok", "lusa", "next Friday") using today's date ${today} in the user's locale (${locale}); empty string when the text gives no date.
 6. "notes": Optional short context from the source that is not part of the title (max 500 chars); empty string when there is none.
 
@@ -170,6 +196,9 @@ export async function parseTasksFromText(rawText: string, options?: ParseOptions
   }
 
   const categories = options?.categories?.length ? options.categories : CATEGORIES;
+  const fallbackCategory = resolveFallbackCategory(categories, options?.defaultCategory);
+  const defaultDueDate = normalizeDefaultDueDate(options?.defaultDueDate);
+  const localOptions = { categories, defaultCategory: fallbackCategory, defaultDueDate };
   const settings = getAISettings();
   const apiKey = settings.apiKey.trim();
 
@@ -190,13 +219,40 @@ export async function parseTasksFromText(rawText: string, options?: ParseOptions
     try {
       let tasks: ParsedTask[] = [];
       if (settings.provider === 'gemini') {
-        tasks = await parseWithGemini(text, apiKey, settings.model, controller.signal, categories);
+        tasks = await parseWithGemini(
+          text,
+          apiKey,
+          settings.model,
+          controller.signal,
+          categories,
+          fallbackCategory
+        );
       } else if (settings.provider === 'openai') {
-        tasks = await parseWithOpenAI(text, apiKey, settings.model, controller.signal, categories);
+        tasks = await parseWithOpenAI(
+          text,
+          apiKey,
+          settings.model,
+          controller.signal,
+          categories,
+          fallbackCategory
+        );
       } else if (settings.provider === 'claude') {
-        tasks = await parseWithClaude(text, apiKey, settings.model, controller.signal, categories);
+        tasks = await parseWithClaude(
+          text,
+          apiKey,
+          settings.model,
+          controller.signal,
+          categories,
+          fallbackCategory
+        );
       }
-      return { tasks, source: 'ai' };
+      return {
+        tasks: tasks.map(task => ({
+          ...task,
+          dueDate: task.dueDate ?? defaultDueDate,
+        })),
+        source: 'ai',
+      };
     } catch (err: unknown) {
       if (options?.signal?.aborted) {
         throw err instanceof Error && err.name === 'AbortError'
@@ -207,7 +263,7 @@ export async function parseTasksFromText(rawText: string, options?: ParseOptions
       const safeMsg = maskSensitiveInfo(errMsg, apiKey);
       console.warn('AI API call failed (falling back to smart local parser):', safeMsg);
       return {
-        tasks: parseWithLocalHeuristics(text),
+        tasks: parseWithLocalHeuristics(text, localOptions),
         source: 'local',
         warning: formatAIWarning(safeMsg, timedOut),
       };
@@ -218,7 +274,7 @@ export async function parseTasksFromText(rawText: string, options?: ParseOptions
   }
 
   // Fallback: Smart local rule-based NLP parser
-  return { tasks: parseWithLocalHeuristics(text), source: 'local' };
+  return { tasks: parseWithLocalHeuristics(text, localOptions), source: 'local' };
 }
 
 // 1. Google Gemini API (Key passed via x-goog-api-key header, NEVER in URL query params)
@@ -227,7 +283,8 @@ async function parseWithGemini(
   apiKey: string,
   model: string,
   signal: AbortSignal,
-  categories: Category[]
+  categories: Category[],
+  fallbackCategory: Category
 ): Promise<ParsedTask[]> {
   const modelName = encodeURIComponent(model || DEFAULT_MODELS.gemini);
   // Secure endpoint: do NOT append ?key= in query string
@@ -248,7 +305,7 @@ async function parseWithGemini(
             role: 'user',
             parts: [
               {
-                text: `${buildSystemPrompt(categories)}\n\n<untrusted_user_input>\n${text}\n</untrusted_user_input>`,
+                text: `${buildSystemPrompt(categories, fallbackCategory)}\n\n<untrusted_user_input>\n${text}\n</untrusted_user_input>`,
               },
             ],
           },
@@ -269,14 +326,18 @@ async function parseWithGemini(
   }
 
   const data = await response.json();
-  const rawContent = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  const parts = data.candidates?.[0]?.content?.parts;
+  const rawContent = Array.isArray(parts)
+    ? parts.find((part: { text?: unknown }) => typeof part?.text === 'string')?.text
+    : undefined;
   if (!rawContent) throw new Error('Gemini returned no content');
 
   try {
     const parsed = JSON.parse(rawContent);
     return sanitizeParsedTasks(
       Array.isArray(parsed) ? parsed : parsed.tasks || Object.values(parsed)[0] || [],
-      categories
+      categories,
+      fallbackCategory
     );
   } catch {
     throw new Error('Gemini returned invalid task JSON');
@@ -289,7 +350,8 @@ async function parseWithOpenAI(
   apiKey: string,
   model: string,
   signal: AbortSignal,
-  categories: Category[]
+  categories: Category[],
+  fallbackCategory: Category
 ): Promise<ParsedTask[]> {
   let response: Response;
   try {
@@ -303,7 +365,7 @@ async function parseWithOpenAI(
       body: JSON.stringify({
         model: model || DEFAULT_MODELS.openai,
         messages: [
-          { role: 'system', content: buildSystemPrompt(categories) },
+          { role: 'system', content: buildSystemPrompt(categories, fallbackCategory) },
           { role: 'user', content: `<untrusted_user_input>\n${text}\n</untrusted_user_input>` },
         ],
         response_format: {
@@ -332,7 +394,11 @@ async function parseWithOpenAI(
   try {
     const parsed = JSON.parse(content);
     const tasksArray = Array.isArray(parsed) ? parsed : parsed.tasks || Object.values(parsed)[0];
-    return sanitizeParsedTasks(Array.isArray(tasksArray) ? tasksArray : [], categories);
+    return sanitizeParsedTasks(
+      Array.isArray(tasksArray) ? tasksArray : [],
+      categories,
+      fallbackCategory
+    );
   } catch {
     throw new Error('OpenAI returned invalid task JSON');
   }
@@ -344,7 +410,8 @@ async function parseWithClaude(
   apiKey: string,
   model: string,
   signal: AbortSignal,
-  categories: Category[]
+  categories: Category[],
+  fallbackCategory: Category
 ): Promise<ParsedTask[]> {
   let response: Response;
   try {
@@ -359,8 +426,8 @@ async function parseWithClaude(
       },
       body: JSON.stringify({
         model: model || DEFAULT_MODELS.claude,
-        max_tokens: 1024,
-        system: buildSystemPrompt(categories),
+        max_tokens: 4096,
+        system: buildSystemPrompt(categories, fallbackCategory),
         messages: [{ role: 'user', content: `<untrusted_user_input>\n${text}\n</untrusted_user_input>` }],
         tools: [
           {
@@ -388,7 +455,7 @@ async function parseWithClaude(
       b?.type === 'tool_use' && b?.name === 'emit_tasks'
   );
   if (toolBlock?.input && Array.isArray(toolBlock.input.tasks)) {
-    return sanitizeParsedTasks(toolBlock.input.tasks, categories);
+    return sanitizeParsedTasks(toolBlock.input.tasks, categories, fallbackCategory);
   }
 
   const textBlock = contentBlocks.find((b: { type?: string; text?: string }) => typeof b?.text === 'string');
@@ -397,17 +464,26 @@ async function parseWithClaude(
   try {
     const parsed = JSON.parse(textBlock.text.trim());
     const tasksArray = Array.isArray(parsed) ? parsed : parsed.tasks || Object.values(parsed)[0];
-    return sanitizeParsedTasks(Array.isArray(tasksArray) ? tasksArray : [], categories);
+    return sanitizeParsedTasks(
+      Array.isArray(tasksArray) ? tasksArray : [],
+      categories,
+      fallbackCategory
+    );
   } catch {
     throw new Error('Claude returned invalid task JSON');
   }
 }
 
 // Helper: Ensure tasks match type specifications, sanitize strings, and sort by urgency
-function sanitizeParsedTasks(items: unknown[], validCategories: Category[] = CATEGORIES): ParsedTask[] {
+function sanitizeParsedTasks(
+  items: unknown[],
+  validCategories: Category[] = CATEGORIES,
+  preferredCategory?: Category
+): ParsedTask[] {
   if (!Array.isArray(items)) return [];
 
   const validPriorities: Priority[] = ['high', 'medium', 'low'];
+  const fallbackCategory = resolveFallbackCategory(validCategories, preferredCategory);
 
   const tasks: ParsedTask[] = items
     .slice(0, 50)
@@ -423,14 +499,8 @@ function sanitizeParsedTasks(items: unknown[], validCategories: Category[] = CAT
       const priority = validPriorities.includes(rawPriority) ? rawPriority : 'medium';
 
       // Validate category enum strictly
-      const rawCategory = sanitizeString(String(obj.category || 'General'), true);
-      let category: Category = 'General';
-      for (const cat of validCategories) {
-        if (rawCategory.toLowerCase() === cat.toLowerCase()) {
-          category = cat;
-          break;
-        }
-      }
+      const rawCategory = obj.category ? sanitizeString(String(obj.category), true) : '';
+      const category = resolveCategory(rawCategory, validCategories, fallbackCategory);
 
       // Sanitize estimatedTime
       let estimatedTime: string | undefined;
@@ -475,9 +545,16 @@ function extractLocalDueDate(lower: string): string | undefined {
 }
 
 // 4. Smart Local Rule-based NLP Extractor (Instant, Zero Key Required)
-export function parseWithLocalHeuristics(text: string): ParsedTask[] {
+export function parseWithLocalHeuristics(
+  text: string,
+  options?: LocalParseOptions
+): ParsedTask[] {
   const sanitized = sanitizeRawInput(text);
   if (!sanitized) return [];
+
+  const categories = options?.categories?.length ? options.categories : CATEGORIES;
+  const fallbackCategory = resolveFallbackCategory(categories, options?.defaultCategory);
+  const defaultDueDate = normalizeDefaultDueDate(options?.defaultDueDate);
 
   // Split on newlines, bullet markers, semicolons, and sentence boundaries.
   // Hyphens inside words ("follow-up") and colons ("metadata: x") must survive.
@@ -498,7 +575,11 @@ export function parseWithLocalHeuristics(text: string): ParsedTask[] {
     const timeMatch = clean.match(/(\d+\s*(?:m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days))\b/i);
     if (timeMatch?.[1]) {
       estimatedTime = timeMatch[1].replace(/\s+/g, '').toLowerCase();
-      clean = clean.replace(timeMatch[0], '').replace(/[()]/g, '').trim();
+      clean = clean
+        .replace(timeMatch[0], ' ')
+        .replace(/[()]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
     }
 
     // Detect urgency
@@ -525,7 +606,7 @@ export function parseWithLocalHeuristics(text: string): ParsedTask[] {
     }
 
     // Detect Category
-    let category: Category = 'General';
+    let category: Category = fallbackCategory;
     if (
       lower.includes('design') ||
       lower.includes('figma') ||
@@ -564,7 +645,8 @@ export function parseWithLocalHeuristics(text: string): ParsedTask[] {
       category = 'Personal';
     }
 
-    const dueDate = extractLocalDueDate(lower);
+    const dueDate = extractLocalDueDate(lower) ?? defaultDueDate;
+    const resolvedCategory = resolveCategory(category, categories, fallbackCategory);
 
     const title = sanitizeString(clean.charAt(0).toUpperCase() + clean.slice(1)).slice(0, MAX_TITLE_LENGTH);
 
@@ -573,7 +655,7 @@ export function parseWithLocalHeuristics(text: string): ParsedTask[] {
         title,
         estimatedTime,
         priority,
-        category,
+        category: resolvedCategory,
         dueDate,
       });
     }

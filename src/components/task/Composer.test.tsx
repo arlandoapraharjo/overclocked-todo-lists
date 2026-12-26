@@ -28,6 +28,7 @@ describe('Composer', () => {
     );
 
     const input = screen.getByLabelText('New task title');
+    expect(input.getAttribute('placeholder')).toBe('Add a task…');
     fireEvent.change(input, { target: { value: 'Ship release #work !high 30m tomorrow' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
@@ -55,7 +56,7 @@ describe('Composer', () => {
   it('adds only checked rows from the editable brain-dump preview', async () => {
     vi.useRealTimers();
     const onAddBatch = vi.fn();
-    vi.spyOn(aiParser, 'parseTasksFromText').mockResolvedValue({
+    const parse = vi.spyOn(aiParser, 'parseTasksFromText').mockResolvedValue({
       source: 'local',
       tasks: [
         { title: 'First task', priority: 'high', category: 'Work' },
@@ -65,6 +66,8 @@ describe('Composer', () => {
 
     render(
       <Composer
+        defaultCategory="Work"
+        defaultDueDate="2026-06-15"
         onAdd={vi.fn()}
         onAddBatch={onAddBatch}
         onOpenSettings={vi.fn()}
@@ -82,6 +85,10 @@ describe('Composer', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Add 2 tasks' })).toBeTruthy();
     });
+    expect(parse).toHaveBeenCalledWith(
+      'First task\nSecond task',
+      expect.objectContaining({ defaultCategory: 'Work', defaultDueDate: '2026-06-15' })
+    );
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include Second task' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add 1 task' }));

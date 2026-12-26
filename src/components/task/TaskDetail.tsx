@@ -53,9 +53,24 @@ export function TaskDetail({
   const titleInputRef = useRef<HTMLInputElement>(null);
   const subtaskInputRef = useRef<HTMLInputElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const subtasks = todo.subtasks ?? [];
   const displayedTitle = titleDraft ?? todo.title;
+
+  useEffect(() => {
+    if (!onClose) return;
+    function onPointerDown(e: PointerEvent) {
+      const root = rootRef.current;
+      const target = e.target instanceof Node ? e.target : null;
+      if (!root || !target) return;
+      // Taps inside this task row are handled by the row itself (title toggles close).
+      if (root.closest('li')?.contains(target)) return;
+      onClose?.();
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [onClose]);
 
   useEffect(() => {
     if (focusTitle) {
@@ -124,6 +139,7 @@ export function TaskDetail({
 
   return (
     <motion.div
+      ref={rootRef}
       initial={{ opacity: 0, y: -8, scaleY: 0.94 }}
       animate={{ opacity: 1, y: 0, scaleY: 1 }}
       exit={{ opacity: 0, y: -4, scaleY: 0.97, transition: { duration: 0.14, ease: 'easeOut' } }}

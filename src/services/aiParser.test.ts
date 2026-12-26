@@ -94,10 +94,29 @@ describe('parseWithLocalHeuristics', () => {
     expect(task?.estimatedTime).toBe('1h');
     expect(task?.priority).toBe('high');
     expect(task?.category).toBe('Urgent');
-    expect(task?.title).not.toContain('1h');
+    expect(task?.title).toBe('Urgent fix the API bug');
+
+    const [spaced] = parseWithLocalHeuristics('Urgent fix API bug (1h) tomorrow');
+    expect(spaced?.title).toBe('Urgent fix API bug tomorrow');
 
     const [noEst] = parseWithLocalHeuristics('Buy milk');
     expect(noEst?.estimatedTime).toBeUndefined();
+  });
+
+  it('uses the active collection and due date as defaults', () => {
+    const [fallback] = parseWithLocalHeuristics('Read a book', {
+      categories: ['Dev', 'General'],
+      defaultCategory: 'Dev',
+      defaultDueDate: '2026-06-20',
+    });
+    expect(fallback?.category).toBe('Dev');
+    expect(fallback?.dueDate).toBe('2026-06-20');
+
+    const [known] = parseWithLocalHeuristics('Design landing page', {
+      categories: ['Dev', 'Design', 'General'],
+      defaultCategory: 'Dev',
+    });
+    expect(known?.category).toBe('Design');
   });
 
   it('ignores fragments of three characters or fewer', () => {
@@ -306,6 +325,42 @@ describe('parseTasksFromText', () => {
     expect(result.source).toBe('ai');
     expect(result.tasks.map(t => t.title)).toEqual(['High task', 'Low task']);
     expect(result.tasks[0]?.category).toBe('Work');
+  });
+
+  it('applies default category and due date to AI tasks without them', async () => {
+    settings.mockReturnValue({
+      provider: 'gemini',
+      apiKey: 'key',
+      model: 'gemini-test',
+      storageMode: 'session',
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        okResponse({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      tasks: [{ title: 'Blank defaults', priority: 'medium', category: '', dueDate: '' }],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        })
+      )
+    );
+
+    const result = await parseTasksFromText('Blank defaults', {
+      categories: ['Dev', 'General'],
+      defaultCategory: 'Dev',
+      defaultDueDate: '2026-06-20',
+    });
+    expect(result.tasks[0]).toMatchObject({ category: 'Dev', dueDate: '2026-06-20' });
   });
 
   it('validates AI due dates and sanitizes notes', async () => {

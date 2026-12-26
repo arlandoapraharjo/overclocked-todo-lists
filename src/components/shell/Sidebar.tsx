@@ -318,6 +318,8 @@ export function Sidebar({
   const [editDraft, setEditDraft] = useState('');
   const navigateTo = useNavigate();
   const createInputRef = useRef<HTMLInputElement>(null);
+  const createFormRef = useRef<HTMLDivElement>(null);
+  const createButtonRef = useRef<HTMLButtonElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
 
   function goHome(event: ReactMouseEvent<HTMLAnchorElement>) {
@@ -328,6 +330,19 @@ export function Sidebar({
 
   useEffect(() => {
     if (creating) createInputRef.current?.focus();
+  }, [creating]);
+
+  useEffect(() => {
+    if (!creating) return;
+    function onPointerDown(e: PointerEvent) {
+      const target = e.target instanceof Node ? e.target : null;
+      if (!target) return;
+      if (createFormRef.current?.contains(target)) return;
+      if (createButtonRef.current?.contains(target)) return;
+      setCreating(false);
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [creating]);
 
   useEffect(() => {
@@ -434,6 +449,7 @@ export function Sidebar({
           <p className="text-[11px] font-medium text-subtle">Collections</p>
           {onAddCollection && (
             <button
+              ref={createButtonRef}
               type="button"
               onClick={() => {
                 setCreating(v => !v);
@@ -450,7 +466,7 @@ export function Sidebar({
         </div>
 
         {creating && (
-          <div className="mb-1.5 flex items-center gap-1 px-1">
+          <div ref={createFormRef} className="mb-1.5 flex items-center gap-1 px-1">
             <button
               type="button"
               aria-label={`Collection icon: ${newIcon}`}

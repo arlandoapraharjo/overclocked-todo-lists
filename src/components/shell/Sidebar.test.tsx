@@ -64,6 +64,34 @@ describe('Sidebar collection icons', () => {
     expect(screen.getByRole('button', { name: 'Collection icon: briefcase' })).toBeTruthy();
   });
 
+  it('dismisses the new collection form on outside tap but not inside it', () => {
+    renderWithRouter(
+      <div>
+        <Sidebar
+          view="inbox"
+          counts={emptyCounts}
+          open={true}
+          onNavigate={vi.fn()}
+          onAddCollection={vi.fn(() => true)}
+          theme="dark"
+          onToggleTheme={vi.fn()}
+          themePreset="blueprint"
+          onThemePresetChange={vi.fn()}
+          onOpenSettings={vi.fn()}
+        />
+        <button type="button">Outside</button>
+      </div>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'New collection' }));
+    const input = screen.getByLabelText('New collection name');
+    fireEvent.pointerDown(input);
+    expect(screen.getByLabelText('New collection name')).toBeTruthy();
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside' }));
+    expect(screen.queryByLabelText('New collection name')).toBeNull();
+  });
+
   it('keeps the rename editor open when the rename is rejected', () => {
     const onRenameCollection = vi.fn(() => false);
     renderWithRouter(

@@ -168,7 +168,12 @@ export function Composer({
     setWarning(null);
     setParsed(null);
     try {
-      const result = await parseTasksFromText(notes, { signal: controller.signal, categories });
+      const result = await parseTasksFromText(notes, {
+        signal: controller.signal,
+        categories,
+        defaultCategory,
+        defaultDueDate,
+      });
       if (abortRef.current !== controller) return;
       setWarning(result.warning ?? null);
       if (!result.tasks.length) {
@@ -239,9 +244,9 @@ export function Composer({
           value={title}
           onChange={e => setTitle(e.target.value)}
           maxLength={150}
-          placeholder="Add a task… (#Work !high tomorrow 30m)"
+          placeholder="Add a task…"
           aria-label="New task title"
-          className="h-11 min-w-0 flex-1 bg-transparent text-sm placeholder:text-subtle focus:outline-none focus-visible:outline-none"
+          className="h-11 min-w-0 flex-1 bg-transparent text-sm placeholder:text-subtle placeholder:opacity-75 focus:outline-none focus-visible:outline-none"
         />
         <button
           ref={addBtnRef}
