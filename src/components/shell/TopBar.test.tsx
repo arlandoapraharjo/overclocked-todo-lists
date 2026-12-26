@@ -1,5 +1,5 @@
 import { createRef } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TopBar } from './TopBar';
@@ -42,5 +42,41 @@ describe('TopBar', () => {
 
     expect(onQueryChange).toHaveBeenCalledWith('');
     expect(document.activeElement).not.toBe(input);
+  });
+
+  it('opens Tools with a back-to-Tasks route state', () => {
+    function LocationProbe() {
+      const location = useLocation();
+      return (
+        <div data-testid="location">
+          {location.pathname}:{JSON.stringify(location.state)}
+        </div>
+      );
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/tasks']}>
+        <Routes>
+          <Route
+            path="/tasks"
+            element={
+              <TopBar
+                title="Inbox"
+                query=""
+                onQueryChange={vi.fn()}
+                onOpenPalette={vi.fn()}
+                onOpenSidebar={vi.fn()}
+                searchRef={createRef()}
+              />
+            }
+          />
+          <Route path="/tools" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Tools' }));
+
+    expect(screen.getByTestId('location').textContent).toBe('/tools:{"backTo":"/tasks"}');
   });
 });

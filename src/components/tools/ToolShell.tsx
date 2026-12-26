@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, House, ShieldCheck } from 'lucide-react';
 import type { ToolMeta } from '../../tools/types';
 import { navigateWithMorph, shouldInterceptLinkClick } from '../ui/MorphTransition';
 
 export function ToolShell({ tool, children }: { tool: ToolMeta; children: ReactNode }) {
   const navigate = useNavigate();
+  const location = useLocation();
   return (
     <div className="mx-auto w-full max-w-[720px] px-5 py-8 sm:px-8">
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-muted">
@@ -30,6 +31,15 @@ export function ToolShell({ tool, children }: { tool: ToolMeta; children: ReactN
         </span>
         <Link
           to="/tools"
+          state={location.state}
+          onClick={event => {
+            if (!shouldInterceptLinkClick(event)) return;
+            event.preventDefault();
+            navigateWithMorph('/tools', navigate, {
+              direction: 'back',
+              state: location.state,
+            });
+          }}
           className="group inline-flex min-h-11 items-center gap-1.5 rounded-full transition-colors hover:text-fg sm:min-h-0"
         >
           <ArrowLeft

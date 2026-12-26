@@ -51,6 +51,15 @@ export function TopBar({
       </Link>
       <Link
         to="/tools"
+        state={{ backTo: '/tasks' }}
+        onClick={event => {
+          if (!shouldInterceptLinkClick(event)) return;
+          event.preventDefault();
+          navigateWithMorph('/tools', navigateTo, {
+            direction: 'forward',
+            state: { backTo: '/tasks' },
+          });
+        }}
         title="Open tools"
         className="hidden h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-hover hover:text-fg lg:inline-flex"
       >

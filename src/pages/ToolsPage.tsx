@@ -1,14 +1,15 @@
 import { useId, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { ArrowLeft, ArrowRight, House, Search, X } from 'lucide-react';
 import { TOOL_CATEGORIES, searchTools, toolPath } from '../tools/registry';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { useBackNavigation } from '../hooks/useBackNavigation';
 import { textInput } from '../tools/shared/ui';
-import { navigateWithMorph, shouldInterceptLinkClick } from '../components/ui/MorphTransition';
 
 export default function ToolsPage() {
   usePageTitle('Tools — Overclocked');
-  const navigate = useNavigate();
+  const location = useLocation();
+  const back = useBackNavigation();
   const [query, setQuery] = useState('');
   const searchId = useId();
   const matches = searchTools(query);
@@ -21,12 +22,8 @@ export default function ToolsPage() {
   return (
     <div className="mx-auto w-full max-w-[960px] px-5 pb-12 pt-10 sm:px-8">
       <Link
-        to="/"
-        onClick={event => {
-          if (!shouldInterceptLinkClick(event)) return;
-          event.preventDefault();
-          navigateWithMorph('/', navigate, { direction: 'back' });
-        }}
+        to={back.to}
+        onClick={back.onBack}
         className="group mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-full text-xs text-muted transition-colors hover:text-fg sm:min-h-0"
       >
         <ArrowLeft
@@ -34,12 +31,14 @@ export default function ToolsPage() {
           className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5"
           strokeWidth={1.75}
         />
-        <House
-          aria-hidden
-          className="h-3.5 w-3.5 transition-transform duration-200 group-hover:scale-105"
-          strokeWidth={1.75}
-        />
-        Home
+        {back.isHome && (
+          <House
+            aria-hidden
+            className="h-3.5 w-3.5 transition-transform duration-200 group-hover:scale-105"
+            strokeWidth={1.75}
+          />
+        )}
+        {back.label}
       </Link>
       <h1 className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">Tools</h1>
       <p className="mt-2 max-w-[60ch] text-sm text-muted">
@@ -92,6 +91,7 @@ export default function ToolsPage() {
                   <li key={tool.slug}>
                     <Link
                       to={toolPath(tool)}
+                      state={location.state}
                       className="flex h-full min-h-11 items-start gap-3 rounded-lg border border-border bg-surface p-4 transition-colors hover:bg-surface-hover"
                     >
                       <span

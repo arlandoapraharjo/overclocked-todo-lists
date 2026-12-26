@@ -10,6 +10,8 @@ export interface MorphOptions {
   art?: ArtPreset | 'theme';
   /** Push direction: `forward` pushes left (enter app), `back` pushes right (return Home). */
   direction?: MorphDirection;
+  /** Router location state carried to the destination entry. */
+  state?: unknown;
 }
 
 const PUSH_STYLE_ID = 'oc-route-push-transition';
@@ -78,8 +80,11 @@ export function navigateWithMorph(
       : null;
   const startVT = doc?.startViewTransition;
 
+  const navOptions = options?.state !== undefined ? { state: options.state } : undefined;
+  const go = () => (navOptions ? navigate(to, navOptions) : navigate(to));
+
   if (!doc || !startVT || reduced || inFlight || doc.activeViewTransition) {
-    void navigate(to);
+    void go();
     return;
   }
 
@@ -99,7 +104,7 @@ export function navigateWithMorph(
 
   try {
     const transition = startVT.call(doc, async () => {
-      await navigate(to);
+      await go();
       flushSync(() => {});
     });
     transition?.ready?.catch(() => {});
@@ -110,7 +115,7 @@ export function navigateWithMorph(
     }
   } catch {
     cleanup();
-    void navigate(to);
+    void go();
   }
 }
 

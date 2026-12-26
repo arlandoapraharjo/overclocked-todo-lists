@@ -681,6 +681,7 @@ export default function App() {
           onOpenPath={path =>
             navigateWithMorph(path, navigateTo, {
               direction: path === '/' ? 'back' : 'forward',
+              state: path.startsWith('/tools') ? { backTo: '/tasks' } : undefined,
             })
           }
           onExport={() => exportTodos(todos)}
