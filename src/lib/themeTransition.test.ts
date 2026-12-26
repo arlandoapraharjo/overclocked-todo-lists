@@ -10,15 +10,10 @@ function createMockContext() {
     textAlign: '',
     textBaseline: '',
     globalAlpha: 1,
-    globalCompositeOperation: 'source-over',
     setTransform: vi.fn(),
     fillRect: vi.fn(),
     fillText: vi.fn(),
     clearRect: vi.fn(),
-    drawImage: vi.fn(),
-    beginPath: vi.fn(),
-    arc: vi.fn(),
-    fill: vi.fn(),
   };
 }
 
@@ -70,7 +65,7 @@ describe('runThemeTransition', () => {
     expect(document.getElementById(OVERLAY_ID)).toBeNull();
   });
 
-  it('covers the old theme with ASCII glyphs, punches a radial reveal, and cleans up', () => {
+  it('dissolves every cell through ASCII density glyphs and cleans up', () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
     const ctx = createMockContext();
     stubCanvas(ctx);
@@ -88,8 +83,10 @@ describe('runThemeTransition', () => {
     expect(overlay?.getAttribute('aria-hidden')).toBe('true');
 
     runFrame(1000);
-    expect(ctx.drawImage).toHaveBeenCalled();
-    expect(ctx.arc).toHaveBeenCalled();
+    expect(ctx.fillRect).toHaveBeenCalled();
+
+    // Mid-dissolve: ASCII glyphs should be drawn across dissolving cells.
+    runFrame(1280);
     expect(ctx.fillText).toHaveBeenCalled();
 
     runFrame(2000);
