@@ -6,28 +6,21 @@ export interface TransitionOrigin {
   y: number;
 }
 
-const INK_STYLE_ID = 'oc-theme-ink-reveal';
-// Keep the path light and short so theme toggles stay snappy on low-power devices.
-const INK_POINTS = 36;
-const INK_DURATION_MS = 280;
-const INK_FRAMES = 10;
+interface ThemePalette {
+  bg: string;
+  fg: string;
+  subtle: string;
+  accent: string;
+}
 
-// Localized bumps that read as hairline tendrils reaching ahead of the ink front.
-const TENDRILS: ReadonlyArray<[angle: number, amp: number, width: number]> = [
-  [0.42, 0.12, 0.05],
-  [2.68, 0.09, 0.045],
-  [4.91, 0.11, 0.055],
-];
-
-// Satellite droplets carried ahead of the ragged edge: [angle, distance factor, size px]
-const DROPLETS: ReadonlyArray<[angle: number, distance: number, size: number]> = [
-  [0.15, 1.14, 8],
-  [1.52, 1.16, 10],
-  [2.94, 1.13, 7],
-  [4.28, 1.15, 9],
-  [5.48, 1.18, 6],
-];
-
+const OVERLAY_ID = 'oc-theme-ascii-reveal';
+const GLYPHS = '.:-=+*#%@';
+const CELL_W = 12;
+const CELL_H = 15;
+const FONT_SIZE = 11;
+const MONO_FONT = '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+const DURATION_MS = 460;
+const RING_WIDTH = 58;
 const TAU = Math.PI * 2;
 let inFlight = false;
 
@@ -48,73 +41,50 @@ export function getTransitionOrigin(
   return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 }
 
-/** Ragged radial factor: low-frequency lobes plus fractal octaves and tendril spikes. */
-function edgeFactor(angle: number): number {
-  let f =
-    1 +
-    0.085 * Math.sin(3 * angle + 1.1) +
-    0.05 * Math.sin(5 * angle + 2.3) +
-    0.03 * Math.sin(11 * angle + 0.7) +
-    0.018 * Math.sin(23 * angle + 1.9) +
-    0.01 * Math.sin(41 * angle + 0.2);
-  for (const [ta, amp, w] of TENDRILS) {
-    const d = Math.atan2(Math.sin(angle - ta), Math.cos(angle - ta));
-    f += amp * Math.exp(-(d * d) / (w * w));
-  }
-  return f;
+function readPalette(): ThemePalette {
+  const styles =
+    typeof window !== 'undefined' ? window.getComputedStyle(document.documentElement) : null;
+  const read = (name: string, fallback: string) => styles?.getPropertyValue(name).trim() || fallback;
+  const fg = read('--fg', '#e8eff8');
+  return {
+    bg: read('--bg', '#0b1320'),
+    fg,
+    subtle: read('--subtle', fg),
+    accent: read('--accent', fg),
+  };
 }
 
-/** Builds one clip-path() polygon for a given progress: ragged ink blob + droplet satellites. */
-function inkPath(x: number, y: number, progress: number, radius: number): string {
-  const p = Math.max(0.001, Math.min(1, progress));
-  const base = radius * 1.32 * p;
-  let d = '';
-  for (let i = 0; i < INK_POINTS; i++) {
-    const a = (i / INK_POINTS) * TAU;
-    const rad = Math.max(0, base * edgeFactor(a));
-    const px = (x + Math.cos(a) * rad).toFixed(1);
-    const py = (y + Math.sin(a) * rad).toFixed(1);
-    d += `${i === 0 ? 'M' : 'L'}${px} ${py}`;
-  }
-  d += 'Z';
+function glyphAt(col: number, row: number, shift = 0): string {
+  const index = (Math.imul(col + 1, 37) + Math.imul(row + 1, 17) + shift) & 0x7fffffff;
+  return GLYPHS[index % GLYPHS.length] ?? '.';
+}
 
-  const dropletScale = Math.sin(Math.PI * p);
-  for (const [angle, dist, size] of DROPLETS) {
-    const cx = x + Math.cos(angle) * base * dist;
-    const cy = y + Math.sin(angle) * base * dist;
-    const r = Math.max(0.1, size * (0.25 + 0.75 * dropletScale));
-    // 8-point circle keeps command structure constant so browser path() interpolation works.
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * TAU;
-      const px = (cx + Math.cos(a) * r).toFixed(1);
-      const py = (cy + Math.sin(a) * r).toFixed(1);
-      d += `${i === 0 ? 'M' : 'L'}${px} ${py}`;
+/** Paints the outgoing theme as a dim matrix of monospace glyphs. */
+function paintCover(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  palette: ThemePalette
+): void {
+  ctx.fillStyle = palette.bg;
+  ctx.fillRect(0, 0, width, height);
+  ctx.font = `${FONT_SIZE}px ${MONO_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = palette.subtle;
+  for (let row = 0; row * CELL_H < height; row++) {
+    for (let col = 0; col * CELL_W < width; col++) {
+      ctx.globalAlpha = 0.28 + ((col * 5 + row * 3) % 4) * 0.05;
+      ctx.fillText(glyphAt(col, row), col * CELL_W + CELL_W / 2, row * CELL_H + CELL_H / 2);
     }
-    d += 'Z';
   }
-  return d;
+  ctx.globalAlpha = 1;
 }
 
-/** Injects per-click keyframes that spill the incoming theme out of the origin as ink. */
-function injectInkKeyframes(x: number, y: number, radius: number): HTMLStyleElement {
-  let frames = '';
-  for (let i = 0; i <= INK_FRAMES; i++) {
-    const p = i / INK_FRAMES;
-    const pos = (p * 100).toFixed(1).replace(/\.0$/, '');
-    frames += `${pos}% { clip-path: path("${inkPath(x, y, p, radius)}"); }`;
-  }
-  const style = document.createElement('style');
-  style.id = INK_STYLE_ID;
-  style.textContent =
-    `@keyframes theme-ink-reveal { ${frames} } ` +
-    `::view-transition-new(root) {` +
-    ` animation: theme-ink-reveal ${INK_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1) both;` +
-    ` }`;
-  document.head.appendChild(style);
-  return style;
-}
-
-/** Runs a theme change inside an ink-spill View Transition when supported. */
+/**
+ * Runs a theme change under an ASCII dissolve: the old theme is covered with a
+ * monospace glyph matrix that scrambles away from the click origin to reveal the new theme.
+ */
 export function runThemeTransition(
   origin: TransitionOrigin | undefined,
   apply: () => void
@@ -124,62 +94,143 @@ export function runThemeTransition(
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const doc =
-    typeof document !== 'undefined'
-      ? (document as Document & {
-          startViewTransition?: (cb: () => void) => {
-            ready?: Promise<void>;
-            finished?: Promise<void>;
-          };
-          activeViewTransition?: unknown;
-        })
-      : null;
-  const startVT = doc?.startViewTransition;
+  if (typeof window === 'undefined' || typeof document === 'undefined' || reducedMotion || inFlight) {
+    apply();
+    return;
+  }
 
-  if (!doc || !startVT || reducedMotion || inFlight || doc.activeViewTransition) {
+  const canvas = document.createElement('canvas');
+  let context: CanvasRenderingContext2D | null = null;
+  try {
+    context = canvas.getContext('2d');
+  } catch {
+    context = null;
+  }
+  if (!context || typeof window.requestAnimationFrame !== 'function') {
+    apply();
+    return;
+  }
+
+  const cover = document.createElement('canvas');
+  let coverContext: CanvasRenderingContext2D | null = null;
+  try {
+    coverContext = cover.getContext('2d');
+  } catch {
+    coverContext = null;
+  }
+  if (!coverContext) {
     apply();
     return;
   }
 
   inFlight = true;
+  const width = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
+  const height = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
   const { x, y } = origin ?? getTransitionOrigin();
-  const r = Math.hypot(
-    Math.max(x, window.innerWidth - x),
-    Math.max(y, window.innerHeight - y)
-  );
-  const root = document.documentElement.style;
-  root.setProperty('--vt-x', `${x}px`);
-  root.setProperty('--vt-y', `${y}px`);
-  root.setProperty('--vt-r', `${r}px`);
-
-  let style: HTMLStyleElement | null = null;
-  const supportsInk =
-    typeof CSS !== 'undefined' &&
-    typeof CSS.supports === 'function' &&
-    CSS.supports('clip-path', 'path("M0 0")');
+  const oldPalette = readPalette();
 
   try {
-    if (supportsInk) {
-      document.getElementById(INK_STYLE_ID)?.remove();
-      style = injectInkKeyframes(x, y, r);
-    }
-    const transition = startVT.call(doc, () => {
-      flushSync(apply);
-    });
-    transition?.ready?.catch(() => {});
-    const cleanup = () => {
-      style?.remove();
-      inFlight = false;
-    };
-    if (transition?.finished) {
-      transition.finished.then(cleanup, cleanup);
-    } else {
-      inFlight = false;
-      window.setTimeout(() => style?.remove(), INK_DURATION_MS + 100);
-    }
-  } catch {
+    flushSync(apply);
+  } catch (error) {
     inFlight = false;
-    style?.remove();
-    apply();
+    throw error;
   }
+  const newPalette = readPalette();
+
+  cover.width = Math.max(1, Math.ceil(width * dpr));
+  cover.height = Math.max(1, Math.ceil(height * dpr));
+  coverContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+  paintCover(coverContext, width, height, oldPalette);
+
+  canvas.id = OVERLAY_ID;
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.width = Math.max(1, Math.ceil(width * dpr));
+  canvas.height = Math.max(1, Math.ceil(height * dpr));
+  canvas.style.position = 'fixed';
+  canvas.style.inset = '0';
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  canvas.style.pointerEvents = 'none';
+  canvas.style.zIndex = '2147483647';
+  document.getElementById(OVERLAY_ID)?.remove();
+  document.body.appendChild(canvas);
+
+  const cols = Math.ceil(width / CELL_W);
+  const rows = Math.ceil(height / CELL_H);
+  const maxRadius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + RING_WIDTH;
+  const ctx = context;
+  let rafId = 0;
+  let startMs: number | null = null;
+  let cleaned = false;
+  let safetyTimer = 0;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (rafId) window.cancelAnimationFrame(rafId);
+    window.clearTimeout(safetyTimer);
+    canvas.remove();
+    inFlight = false;
+  };
+  safetyTimer = window.setTimeout(cleanup, DURATION_MS + 500);
+
+  const draw = (nowMs: number) => {
+    if (cleaned) return;
+    if (startMs === null) startMs = nowMs;
+    const progress = Math.min(1, Math.max(0, (nowMs - startMs) / DURATION_MS));
+    if (progress >= 1) {
+      cleanup();
+      return;
+    }
+
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const radius = maxRadius * eased;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.drawImage(cover, 0, 0, width, height);
+
+    // Punch the incoming theme out from the origin, then quantize the leading edge into glyph cells.
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(0.1, radius), 0, TAU);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+
+    const inner = Math.max(0, radius - RING_WIDTH * 0.35);
+    const outer = radius + RING_WIDTH * 0.65;
+    const minCol = Math.max(0, Math.floor((x - outer) / CELL_W));
+    const maxCol = Math.min(cols - 1, Math.ceil((x + outer) / CELL_W));
+    const minRow = Math.max(0, Math.floor((y - outer) / CELL_H));
+    const maxRow = Math.min(rows - 1, Math.ceil((y + outer) / CELL_H));
+    const shift = Math.floor(nowMs / 42) * 11;
+
+    ctx.font = `${FONT_SIZE}px ${MONO_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let row = minRow; row <= maxRow; row++) {
+      const cy = row * CELL_H + CELL_H / 2;
+      const dy = cy - y;
+      for (let col = minCol; col <= maxCol; col++) {
+        const cx = col * CELL_W + CELL_W / 2;
+        const dx = cx - x;
+        const distSq = dx * dx + dy * dy;
+        if (distSq < inner * inner || distSq > outer * outer) continue;
+        const hash = (Math.imul(col + 1, 53) + Math.imul(row + 1, 97) + shift) & 0x7fffffff;
+        if (hash % 6 === 0) continue;
+        const glyph = GLYPHS[hash % GLYPHS.length] ?? '.';
+        if (distSq <= radius * radius) {
+          ctx.fillStyle = newPalette.bg;
+          ctx.fillRect(col * CELL_W, row * CELL_H, CELL_W + 0.5, CELL_H + 0.5);
+        }
+        ctx.fillStyle = (hash & 8) === 0 ? newPalette.accent : newPalette.fg;
+        ctx.fillText(glyph, cx, cy);
+      }
+    }
+
+    rafId = window.requestAnimationFrame(draw);
+  };
+
+  rafId = window.requestAnimationFrame(draw);
 }

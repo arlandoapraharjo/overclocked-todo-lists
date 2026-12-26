@@ -22,7 +22,7 @@ Status: **Items 1–3 shipped; A1 follow-up and Items 4–5 open**
 
 - ASCII backdrop gallery: built-in presets plus local import of GIF/video/image/text as ASCII animation
   (`oc.ascii.v1`, IndexedDB `oc-ascii-gallery`).
-- Optional pixel-burst effects (`oc.pixelEffects.v1`), ink theme transition, directional view
+- Optional pixel-burst effects (`oc.pixelEffects.v1`), ASCII theme transition, directional view
   transitions, and rolling counters.
 - Drag-click guard so finishing a reorder does not trigger row actions.
 

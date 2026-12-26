@@ -89,7 +89,7 @@ Designed with client-side zero-trust security and defense-in-depth:
 │   │   ├── pixelBurst.ts            # Optional pixel-burst event helpers
 │   │   ├── quickAdd.ts              # Inline #collection, !priority, !recurrence, duration & date tokens
 │   │   ├── tasks.ts                 # Defaults, normalizeTodo (with subtasks & recurrence)
-│   │   ├── themeTransition.ts       # Ink theme transition
+│   │   ├── themeTransition.ts       # ASCII theme transition
 │   │   ├── viewTransition.ts        # Directional view transitions
 │   │   └── utils.ts                 # cn() class merge
 │   ├── services/
