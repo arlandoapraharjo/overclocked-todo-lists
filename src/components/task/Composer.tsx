@@ -239,7 +239,7 @@ export function Composer({
           value={title}
           onChange={e => setTitle(e.target.value)}
           maxLength={150}
-          placeholder="Add a task…"
+          placeholder="Add a task… (#Work !high tomorrow 30m)"
           aria-label="New task title"
           className="h-11 min-w-0 flex-1 bg-transparent text-sm placeholder:text-subtle focus:outline-none focus-visible:outline-none"
         />

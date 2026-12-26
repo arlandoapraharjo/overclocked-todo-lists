@@ -15,6 +15,7 @@ import {
   Plus,
   Search,
   Settings,
+  ShieldCheck,
   Sparkles,
   Sun,
   SunMedium,
@@ -132,6 +133,13 @@ export function CommandPalette({
             icon: Wrench,
             run: () => onOpenPath('/tools'),
           },
+          {
+            id: 'page:privacy',
+            group: 'Tools & pages',
+            label: 'Privacy',
+            icon: ShieldCheck,
+            run: () => onOpenPath('/privacy'),
+          },
           ...FEATURE_FOLDERS.flatMap(folder =>
             folder.items.map(item => ({
               id: `page:${item.path}`,
@@ -210,13 +218,17 @@ export function CommandPalette({
       icon: Download,
       run: onExport,
     },
-    {
-      id: 'clear',
-      group: 'Actions',
-      label: 'Clear completed tasks',
-      icon: Trash2,
-      run: onClearCompleted,
-    },
+    ...(todos.some(t => t.completed)
+      ? [
+          {
+            id: 'clear',
+            group: 'Actions',
+            label: 'Clear completed tasks',
+            icon: Trash2,
+            run: onClearCompleted,
+          },
+        ]
+      : []),
     ...(q
       ? todos
           .filter(
@@ -231,7 +243,7 @@ export function CommandPalette({
             group: 'Tasks',
             label: todo.title,
             icon: ListTodo,
-            hint: todo.category,
+            hint: todo.completed ? `${todo.category} · Done` : todo.category,
             run: () => onOpenTask(todo),
           }))
       : []),

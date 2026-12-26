@@ -15,7 +15,7 @@ const GROUPS: { title: string; items: { keys: string[]; label: string }[] }[] = 
       { keys: ['/'], label: 'Focus search' },
       { keys: ['Ctrl', 'Z'], label: 'Undo last change' },
       { keys: ['?'], label: 'Show keyboard shortcuts' },
-      { keys: ['Esc'], label: 'Close dialog, search, or detail' },
+      { keys: ['Esc'], label: 'Close dialog, search, detail, or sidebar' },
     ],
   },
   {
@@ -29,7 +29,7 @@ const GROUPS: { title: string; items: { keys: string[]; label: string }[] }[] = 
       { keys: ['p'], label: 'Cycle task priority' },
       { keys: ['d'], label: 'Toggle due date for Today' },
       { keys: ['Alt', '↑/↓'], label: 'Reorder selected task' },
-      { keys: ['Delete'], label: 'Delete selected task' },
+      { keys: ['Delete', 'Backspace'], label: 'Delete selected task' },
     ],
   },
   {

@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Command, House, Keyboard, Menu, Search, Sparkles, X } from 'lucide-react';
+import { Command, House, Keyboard, Menu, Search, Sparkles, Wrench, X } from 'lucide-react';
 import { navigateWithMorph, shouldInterceptLinkClick } from '../ui/MorphTransition';
 
 interface TopBarProps {
@@ -36,23 +36,31 @@ export function TopBar({
         <Menu className="h-4 w-4" strokeWidth={1.75} />
       </button>
 
-      <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
-        <Link
-          to="/"
-          onClick={event => {
-            if (!shouldInterceptLinkClick(event)) return;
-            event.preventDefault();
-            navigateWithMorph('/', navigateTo, { direction: 'back' });
-          }}
-          aria-label="Back to home"
-          title="Back to home"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-fg sm:h-7 sm:w-7"
-        >
-          <House className="h-3.5 w-3.5" strokeWidth={1.75} />
-        </Link>
-        <span className="hidden text-subtle sm:inline">/</span>
-        <span className="hidden text-muted sm:inline">Tasks</span>
-        <span className="hidden text-subtle sm:inline">/</span>
+      <Link
+        to="/"
+        onClick={event => {
+          if (!shouldInterceptLinkClick(event)) return;
+          event.preventDefault();
+          navigateWithMorph('/', navigateTo, { direction: 'back' });
+        }}
+        title="Back to landing page"
+        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-bg px-2.5 text-xs font-medium text-fg transition-colors hover:border-border-strong hover:bg-surface-hover sm:h-8"
+      >
+        <House className="h-3.5 w-3.5" strokeWidth={1.75} />
+        <span>Home</span>
+      </Link>
+      <Link
+        to="/tools"
+        title="Open tools"
+        className="hidden h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-hover hover:text-fg lg:inline-flex"
+      >
+        <Wrench className="h-3.5 w-3.5" strokeWidth={1.75} />
+        <span>Tools</span>
+      </Link>
+      <div className="hidden min-w-0 items-center gap-1.5 text-[13px] sm:flex">
+        <span className="text-subtle">/</span>
+        <span className="text-muted">Tasks</span>
+        <span className="text-subtle">/</span>
         <span className="truncate font-medium">{title}</span>
       </div>
 
@@ -68,15 +76,14 @@ export function TopBar({
             value={query}
             onChange={e => onQueryChange(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Escape' && query) {
-                e.preventDefault();
-                onQueryChange('');
+              if (e.key === 'Escape') {
+                if (query) onQueryChange('');
                 e.currentTarget.blur();
               }
             }}
             placeholder="Search"
             aria-label="Search tasks"
-            className="h-7 w-32 rounded-full border border-border bg-bg pl-7 pr-6 text-xs text-fg placeholder:text-subtle transition-[width] focus:w-48 sm:w-40 sm:focus:w-60 [&::-webkit-search-cancel-button]:hidden"
+            className="h-7 w-28 rounded-full border border-border bg-bg pl-7 pr-6 text-xs text-fg placeholder:text-subtle transition-[width] focus:w-40 sm:w-40 sm:focus:w-60 [&::-webkit-search-cancel-button]:hidden"
           />
           {!query && (
             <kbd

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
+import { Plus } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useCollections } from './hooks/useCollections';
 import { useToday } from './hooks/useToday';
@@ -12,6 +13,7 @@ import { TaskList } from './components/task/TaskList';
 import { CommandPalette } from './components/CommandPalette';
 import { SettingsDialog, type ThemeMode } from './components/SettingsDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
+import { navigateWithMorph } from './components/ui/MorphTransition';
 import { getTheme, readThemePreset, saveThemePreset, themeFaviconHref, type ThemeId } from './lib/themes';
 import { AsciiCanvas } from './components/ascii/AsciiCanvas';
 import { AsciiGalleryDialog } from './components/ascii/AsciiGalleryDialog';
@@ -197,6 +199,7 @@ export default function App() {
 
   const composerRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
 
   const today = useToday();
   const visible = useMemo(() => {
@@ -351,8 +354,20 @@ export default function App() {
 
   const focusComposer = useCallback(() => {
     setPaletteOpen(false);
-    window.setTimeout(() => composerRef.current?.focus(), 60);
+    window.setTimeout(() => {
+      const input = composerRef.current;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      input.scrollIntoView({
+        block: 'center',
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      });
+    }, 60);
   }, []);
+
+  useLayoutEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [view, query, priorityFilter]);
 
   const openTask = useCallback(
     (todo: Todo) => {
@@ -367,6 +382,9 @@ export default function App() {
       setPriorityFilter('all');
       setSelectedId(todo.id);
       setOpenId(todo.id);
+      window.setTimeout(() => {
+        document.getElementById(`task-${todo.id}`)?.scrollIntoView({ block: 'center' });
+      }, 80);
     },
     [categoryNames]
   );
@@ -442,7 +460,9 @@ export default function App() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      const dialogOpen = !!document.querySelector('dialog[open]');
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (dialogOpen && !paletteOpen) return;
         e.preventDefault();
         setPaletteOpen(v => !v);
         return;
@@ -452,7 +472,7 @@ export default function App() {
         target instanceof Element &&
         !!target.closest('input, textarea, select, [contenteditable="true"]');
 
-      if (document.querySelector('dialog[open]')) return;
+      if (dialogOpen) return;
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) {
         e.preventDefault();
@@ -477,7 +497,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleUndo, focusComposer]);
+  }, [handleUndo, focusComposer, paletteOpen]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -562,8 +582,8 @@ export default function App() {
             />
           )}
 
-          <main data-vt-content className="relative z-10 h-full overflow-y-auto">
-            <div className="mx-auto w-full max-w-[720px] px-5 py-8 sm:px-8">
+          <main ref={mainRef} data-vt-content className="relative z-10 h-full overflow-y-auto">
+            <div className="mx-auto w-full max-w-[720px] px-5 pb-24 pt-8 sm:px-8 min-[900px]:pb-8">
               <PageHeader
                 title={viewTitle(view)}
                 meta={meta}
@@ -621,6 +641,16 @@ export default function App() {
         </div>
       </div>
 
+      <button
+        type="button"
+        onClick={focusComposer}
+        aria-label="New task"
+        title="New task (n)"
+        className="fixed bottom-5 right-5 z-20 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-fg shadow-[0_8px_24px_rgb(0_0_0/0.24)] transition-transform active:scale-95 min-[900px]:hidden"
+      >
+        <Plus className="h-5 w-5" strokeWidth={2} />
+      </button>
+
       <AnimatePresence mode="wait">
         {canUndo && (
           <Toast
@@ -648,7 +678,11 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenShortcuts={() => setShortcutsOpen(true)}
           onOpenGallery={() => setGalleryOpen(true)}
-          onOpenPath={path => navigateTo(path)}
+          onOpenPath={path =>
+            navigateWithMorph(path, navigateTo, {
+              direction: path === '/' ? 'back' : 'forward',
+            })
+          }
           onExport={() => exportTodos(todos)}
           onClearCompleted={clearCompleted}
           overdueCount={overdueCount}

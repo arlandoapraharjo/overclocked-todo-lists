@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, House, MoonStar, ShieldCheck, SunMedium } from 'lucide-react';
+import { Check, House, ListTodo, MoonStar, ShieldCheck, SunMedium, Wrench } from 'lucide-react';
 import { Link, Outlet, ScrollRestoration } from 'react-router';
 import { THEMES, getTheme, readThemePreset, saveThemePreset, type ThemeId } from '../../lib/themes';
 import { runThemeTransition } from '../../lib/themeTransition';
@@ -70,6 +70,18 @@ export default function SiteLayout() {
                 description: 'Feature folders & overview',
                 icon: House,
                 to: '/',
+              },
+              {
+                label: 'Tasks',
+                description: 'Local to-do workspace',
+                icon: ListTodo,
+                to: '/tasks',
+              },
+              {
+                label: 'Tools',
+                description: 'PDF and file utilities',
+                icon: Wrench,
+                to: '/tools',
               },
               {
                 label: 'Privacy',

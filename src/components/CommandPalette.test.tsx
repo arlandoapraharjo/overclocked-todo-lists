@@ -100,4 +100,28 @@ describe('CommandPalette', () => {
     fireEvent.change(input, { target: { value: 'quarterly' } });
     expect(screen.getByRole('option', { name: /Deploy build/i })).toBeTruthy();
   });
+
+  it('hides no-op clear completed and exposes Privacy page', () => {
+    const onOpenPath = vi.fn();
+    render(
+      <CommandPalette
+        open
+        onClose={vi.fn()}
+        todos={[]}
+        theme="dark"
+        onNavigate={vi.fn()}
+        onOpenTask={vi.fn()}
+        onNewTask={vi.fn()}
+        onToggleTheme={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onOpenPath={onOpenPath}
+        onExport={vi.fn()}
+        onClearCompleted={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('option', { name: 'Clear completed tasks' })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'Privacy' }));
+    expect(onOpenPath).toHaveBeenCalledWith('/privacy');
+  });
 });
